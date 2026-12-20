@@ -4547,6 +4547,19 @@ STRICT RULES:
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(__dirname, "dist");
+    const srcImagesDir = path.resolve(__dirname, "src/assets/images");
+    app.use(
+      "/src/assets/images",
+      express.static(srcImagesDir, {
+        index: false,
+        dotfiles: "ignore",
+        maxAge: "30d",
+        immutable: true,
+      })
+    );
+    app.use("/src/assets/images", (_req: Request, res: Response) => {
+      res.status(404).end();
+    });
     app.use(express.static(distDir));
     app.get("*", (_req: Request, res: Response) => {
       res.sendFile(path.join(distDir, "index.html"));
