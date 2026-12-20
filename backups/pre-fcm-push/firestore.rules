@@ -1,0 +1,813 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Helpers
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function userDocExists() {
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function hasRole(role) {
+      return userDocExists() && getUserData().role == role;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        hasRole('admin') ||
+        (request.auth.token.email == 'aravindkasarla5@gmail.com' && request.auth.token.email_verified == true)
+      );
+    }
+
+    function isShopkeeper() {
+      return hasRole('shopkeeper');
+    }
+
+    function isCustomer() {
+      return hasRole('customer');
+    }
+
+    function isNotBlocked() {
+      return !userDocExists() || !('isBlocked' in getUserData()) || getUserData().isBlocked != true;
+    }
+
+    function isValidString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    // Validation Helpers
+    function isValidUserCreate(data, userId) {
+      return data.uid == userId &&
+        isValidString(data.email, 200) &&
+        isValidString(data.name, 120) &&
+        data.role in ['customer', 'shopkeeper'] &&
+        (!('photoUrl' in data) || isValidString(data.photoUrl, 150000)) &&
+        (!('isBlocked' in data) || data.isBlocked == false);
+    }
+
+    function isValidShop(data) {
+      return isValidId(data.ownerUid) &&
+        isValidString(data.name, 120) &&
+        data.isApproved is bool &&
+        (!('description' in data) || isValidString(data.description, 600)) &&
+        (!('address' in data) || isValidString(data.address, 300)) &&
+        (!('phone' in data) || isValidString(data.phone, 24)) &&
+        (!('category' in data) || isValidString(data.category, 80)) &&
+        (!('upiQrUrl' in data) || isValidString(data.upiQrUrl, 150000)) &&
+        (!('upiId' in data) || isValidString(data.upiId, 120)) &&
+        (!('logoUrl' in data) || isValidString(data.logoUrl, 150000)) &&
+        (!('isOpen' in data) || data.isOpen is bool) &&
+        (!('closedReason' in data) || isValidString(data.closedReason, 160)) &&
+        (!('closedMessage' in data) || isValidString(data.closedMessage, 300)) &&
+        (!('expectedReopenAt' in data) || isValidString(data.expectedReopenAt, 64)) &&
+        (!('statusUpdatedAt' in data) || isValidString(data.statusUpdatedAt, 64));
+    }
+
+    function isValidProduct(data) {
+      return isValidId(data.shopId) &&
+        isValidString(data.name, 140) &&
+        data.price is number && data.price >= 0 &&
+        (!('inventoryCount' in data) || (data.inventoryCount is number && data.inventoryCount >= 0)) &&
+        (!('description' in data) || isValidString(data.description, 800)) &&
+        (!('category' in data) || isValidString(data.category, 80)) &&
+        (!('unit' in data) || isValidString(data.unit, 40)) &&
+        (!('imageUrl' in data) || isValidString(data.imageUrl, 150000));
+    }
+
+    function isValidOrder(data) {
+      return isValidId(data.shopId) &&
+        isValidId(data.customerId) &&
+        data.items is list && data.items.size() > 0 && data.items.size() <= 100 &&
+        data.totalAmount is number && data.totalAmount >= 0 &&
+        (!('hasCombo' in data) || data.hasCombo is bool) &&
+        (!('comboOriginalTotal' in data) || (data.comboOriginalTotal is number && data.comboOriginalTotal >= 0)) &&
+        (!('comboDiscountTotal' in data) || (data.comboDiscountTotal is number && data.comboDiscountTotal >= 0)) &&
+        (!('comboSnapshots' in data) || (data.comboSnapshots is list && data.comboSnapshots.size() <= 50)) &&
+        data.status in ['pending', 'accepted', 'rejected', 'shipped', 'delivered', 'cancelled'] &&
+        data.paymentStatus in ['pending', 'paid', 'verified', 'failed', 'refunded'] &&
+        data.paymentMethod in ['cod', 'qr', 'later', 'online', 'wallet'] &&
+        (!('walletAmountUsed' in data) || (data.walletAmountUsed is number && data.walletAmountUsed >= 0 && data.walletAmountUsed <= data.totalAmount + 0.01)) &&
+        (!('remainingPayable' in data) || (data.remainingPayable is number && data.remainingPayable >= 0)) &&
+        (!('walletTransactionId' in data) || isValidString(data.walletTransactionId, 128)) &&
+        (!('referralProcessed' in data) || data.referralProcessed is bool) &&
+        (!('referralId' in data) || isValidString(data.referralId, 128)) &&
+        (!('address' in data) || isValidString(data.address, 400)) &&
+        (!('note' in data) || isValidString(data.note, 400)) &&
+        (!('paymentChannel' in data) || isValidString(data.paymentChannel, 40)) &&
+        (!('paymentLabel' in data) || isValidString(data.paymentLabel, 120)) &&
+        (!('transactionId' in data) || isValidString(data.transactionId, 120)) &&
+        (!('paymentScreenshotUrl' in data) || isValidString(data.paymentScreenshotUrl, 150000)) &&
+        (!('screenshotHash' in data) || isValidString(data.screenshotHash, 64)) &&
+        (!('extractedUtr' in data) || isValidString(data.extractedUtr, 120)) &&
+        (!('extractedAmount' in data) || data.extractedAmount == null || (data.extractedAmount is number && data.extractedAmount >= 0)) &&
+        (!('amountMatchStatus' in data) || data.amountMatchStatus in ['matched', 'mismatch', 'unreadable', 'not_applicable']) &&
+        (!('ocrPaymentApp' in data) || isValidString(data.ocrPaymentApp, 80)) &&
+        (!('ocrTransactionDate' in data) || isValidString(data.ocrTransactionDate, 80)) &&
+        (!('ocrStatus' in data) || isValidString(data.ocrStatus, 40)) &&
+        (!('paymentVerificationStage' in data) || data.paymentVerificationStage in ['awaiting_proof', 'proof_uploaded', 'pending_verification', 'verified', 'rejected']) &&
+        (!('paymentRejectionReason' in data) || isValidString(data.paymentRejectionReason, 300)) &&
+        (!('isSuspicious' in data) || data.isSuspicious is bool) &&
+        (!('suspiciousReason' in data) || isValidString(data.suspiciousReason, 400));
+    }
+
+    function isValidPayment(data) {
+      return isValidId(data.orderId) &&
+        isValidId(data.customerId) &&
+        isValidId(data.shopId) &&
+        data.amount is number && data.amount >= 0 &&
+        data.method in ['online', 'qr', 'cod', 'later', 'wallet'] &&
+        data.channel in ['upi', 'card', 'netbanking', 'qr', 'cash', 'khata', 'wallet'] &&
+        data.status in ['pending', 'paid', 'verified', 'failed', 'refunded'] &&
+        (!('currency' in data) || isValidString(data.currency, 10)) &&
+        (!('customerName' in data) || isValidString(data.customerName, 120)) &&
+        (!('shopName' in data) || isValidString(data.shopName, 140)) &&
+        (!('instrumentLabel' in data) || isValidString(data.instrumentLabel, 120)) &&
+        (!('transactionId' in data) || isValidString(data.transactionId, 120)) &&
+        (!('paymentScreenshotUrl' in data) || isValidString(data.paymentScreenshotUrl, 150000)) &&
+        (!('screenshotHash' in data) || isValidString(data.screenshotHash, 64)) &&
+        (!('extractedUtr' in data) || isValidString(data.extractedUtr, 120)) &&
+        (!('extractedAmount' in data) || data.extractedAmount == null || (data.extractedAmount is number && data.extractedAmount >= 0)) &&
+        (!('amountMatchStatus' in data) || isValidString(data.amountMatchStatus, 30)) &&
+        (!('ocrPaymentApp' in data) || isValidString(data.ocrPaymentApp, 80)) &&
+        (!('paymentVerificationStage' in data) || isValidString(data.paymentVerificationStage, 40)) &&
+        (!('paymentRejectionReason' in data) || isValidString(data.paymentRejectionReason, 300)) &&
+        (!('isSuspicious' in data) || data.isSuspicious is bool) &&
+        (!('suspiciousReason' in data) || isValidString(data.suspiciousReason, 400)) &&
+        (!('itemsSummary' in data) || isValidString(data.itemsSummary, 300));
+    }
+
+    function isValidPaymentClaim(data) {
+      return data.claimType in ['utr', 'screenshot_hash'] &&
+        isValidString(data.value, 120) &&
+        isValidId(data.orderId) &&
+        isValidId(data.shopId) &&
+        isValidId(data.customerId) &&
+        (!('amount' in data) || (data.amount is number && data.amount >= 0));
+    }
+
+    function isValidPaymentAlert(data) {
+      return isValidId(data.shopId) &&
+        isValidId(data.customerId) &&
+        data.orderAmount is number && data.orderAmount >= 0 &&
+        data.alertType in [
+          'amount_mismatch',
+          'duplicate_utr',
+          'reused_screenshot',
+          'failed_transaction',
+          'invalid_screenshot',
+          'unreadable_screenshot',
+          'utr_inconsistency',
+          'repeated_failures',
+          'shop_qr_mismatch',
+          'order_mismatch',
+          'manual_review'
+        ] &&
+        data.severity in ['low', 'medium', 'high', 'critical'] &&
+        isValidString(data.reason, 500) &&
+        (!('orderId' in data) || isValidString(data.orderId, 128)) &&
+        (!('shopName' in data) || isValidString(data.shopName, 140)) &&
+        (!('customerName' in data) || isValidString(data.customerName, 120)) &&
+        (!('customerEmail' in data) || isValidString(data.customerEmail, 200)) &&
+        (!('extractedAmount' in data) || data.extractedAmount == null || (data.extractedAmount is number && data.extractedAmount >= 0)) &&
+        (!('extractedUtr' in data) || isValidString(data.extractedUtr, 120)) &&
+        (!('screenshotHash' in data) || isValidString(data.screenshotHash, 64)) &&
+        (!('paymentScreenshotUrl' in data) || isValidString(data.paymentScreenshotUrl, 150000)) &&
+        (!('paymentStatus' in data) || isValidString(data.paymentStatus, 40)) &&
+        (!('resolved' in data) || data.resolved is bool);
+    }
+
+    function isValidReview(data) {
+      return isValidId(data.productId) &&
+        isValidId(data.shopId) &&
+        isValidId(data.userId) &&
+        data.userId == request.auth.uid &&
+        data.rating is number && data.rating >= 1 && data.rating <= 5 &&
+        (!('userName' in data) || isValidString(data.userName, 120)) &&
+        (!('comment' in data) || isValidString(data.comment, 600));
+    }
+
+    function isValidNotification(data) {
+      return isValidId(data.userId) &&
+        isValidString(data.message, 500) &&
+        (!('title' in data) || isValidString(data.title, 120)) &&
+        (!('type' in data) || isValidString(data.type, 40)) &&
+        (!('isRead' in data) || data.isRead is bool);
+    }
+
+    function isValidReferralCode(data, codeId) {
+      return data.code == codeId &&
+        codeId.matches('^[A-Z0-9]{4,24}$') &&
+        isValidId(data.ownerUid) &&
+        data.active is bool &&
+        (!('ownerName' in data) || isValidString(data.ownerName, 120));
+    }
+
+    function isValidReferralProgram(data, shopId) {
+      return data.shopId == shopId &&
+        data.enabled is bool &&
+        data.referrerReward is number && data.referrerReward >= 0 && data.referrerReward <= 5000 &&
+        data.newCustomerReward is number && data.newCustomerReward >= 0 && data.newCustomerReward <= 5000 &&
+        (!('minOrderAmount' in data) || (data.minOrderAmount is number && data.minOrderAmount >= 0 && data.minOrderAmount <= 50000)) &&
+        (!('shopName' in data) || isValidString(data.shopName, 140)) &&
+        (!('updatedBy' in data) || isValidString(data.updatedBy, 128));
+    }
+
+    function isValidReferral(data) {
+      return isValidId(data.referrerId) &&
+        isValidId(data.referredUserId) &&
+        data.referrerId != data.referredUserId &&
+        isValidString(data.referralCode, 24) &&
+        data.status in ['pending', 'qualified', 'rewarded', 'reversed', 'flagged'] &&
+        (!('referralId' in data) || isValidString(data.referralId, 128)) &&
+        (!('referrerName' in data) || isValidString(data.referrerName, 120)) &&
+        (!('referredUserName' in data) || isValidString(data.referredUserName, 120)) &&
+        (!('shopId' in data) || isValidString(data.shopId, 128)) &&
+        (!('shopName' in data) || isValidString(data.shopName, 140)) &&
+        (!('referrerRewardSnapshot' in data) || (data.referrerRewardSnapshot is number && data.referrerRewardSnapshot >= 0 && data.referrerRewardSnapshot <= 5000)) &&
+        (!('newCustomerRewardSnapshot' in data) || (data.newCustomerRewardSnapshot is number && data.newCustomerRewardSnapshot >= 0 && data.newCustomerRewardSnapshot <= 5000)) &&
+        (!('qualifyingOrderId' in data) || isValidString(data.qualifyingOrderId, 128)) &&
+        (!('orderDeliveryStatus' in data) || isValidString(data.orderDeliveryStatus, 40)) &&
+        (!('suspiciousFlag' in data) || data.suspiciousFlag is bool) &&
+        (!('suspiciousReason' in data) || isValidString(data.suspiciousReason, 400));
+    }
+
+    function isValidWallet(data, userId) {
+      return data.userId == userId &&
+        data.balance is number && data.balance >= 0 &&
+        data.totalCredits is number && data.totalCredits >= 0 &&
+        data.totalDebits is number && data.totalDebits >= 0 &&
+        (!('referralEarnings' in data) || (data.referralEarnings is number && data.referralEarnings >= 0)) &&
+        (!('otherRewards' in data) || (data.otherRewards is number && data.otherRewards >= 0)) &&
+        (!('userName' in data) || isValidString(data.userName, 120));
+    }
+
+    function isValidWalletTransaction(data) {
+      return isValidString(data.transactionId, 128) &&
+        isValidId(data.customerId) &&
+        data.type in ['credit', 'debit'] &&
+        data.source in [
+          'referral_referrer',
+          'referral_new_customer',
+          'order_payment',
+          'order_refund',
+          'admin_credit',
+          'admin_debit',
+          'reward_bonus',
+          'referral_reversal'
+        ] &&
+        data.amount is number && data.amount > 0 && data.amount <= 100000 &&
+        data.balanceAfter is number && data.balanceAfter >= 0 &&
+        isValidString(data.description, 300) &&
+        data.status in ['completed', 'reversed', 'failed'] &&
+        (!('referenceId' in data) || isValidString(data.referenceId, 128)) &&
+        (!('customerName' in data) || isValidString(data.customerName, 120)) &&
+        (!('orderId' in data) || isValidString(data.orderId, 128)) &&
+        (!('shopId' in data) || isValidString(data.shopId, 128)) &&
+        (!('referralId' in data) || isValidString(data.referralId, 128)) &&
+        (!('actorId' in data) || isValidString(data.actorId, 128)) &&
+        (!('actorRole' in data) || isValidString(data.actorRole, 40)) &&
+        (!('reason' in data) || isValidString(data.reason, 300));
+    }
+
+    function isValidAuditLog(data) {
+      return isValidId(data.actorId) &&
+        isValidString(data.actorRole, 40) &&
+        isValidString(data.action, 80) &&
+        isValidString(data.targetType, 60) &&
+        isValidString(data.targetId, 128) &&
+        (!('actorEmail' in data) || isValidString(data.actorEmail, 200)) &&
+        (!('shopId' in data) || isValidString(data.shopId, 128)) &&
+        (!('amount' in data) || data.amount is number) &&
+        (!('reason' in data) || isValidString(data.reason, 400)) &&
+        (!('metadata' in data) || isValidString(data.metadata, 1000));
+    }
+
+    function isValidCombo(data) {
+      return isValidId(data.shopId) &&
+        isValidString(data.title, 140) &&
+        data.title.size() >= 2 &&
+        data.discountPercentage is number &&
+        data.discountPercentage > 0 &&
+        data.discountPercentage <= 90 &&
+        data.items is list &&
+        data.items.size() >= 2 &&
+        data.items.size() <= 20 &&
+        data.status in ['active', 'paused'] &&
+        (!('shopName' in data) || isValidString(data.shopName, 140)) &&
+        (!('description' in data) || isValidString(data.description, 800)) &&
+        (!('coverImageUrl' in data) || isValidString(data.coverImageUrl, 150000)) &&
+        (!('startDate' in data) || isValidString(data.startDate, 40)) &&
+        (!('endDate' in data) || isValidString(data.endDate, 40)) &&
+        (!('stockLimit' in data) || data.stockLimit == null || (data.stockLimit is number && data.stockLimit >= 1 && data.stockLimit <= 100000)) &&
+        (!('soldCount' in data) || (data.soldCount is number && data.soldCount >= 0)) &&
+        (!('totalRevenue' in data) || (data.totalRevenue is number && data.totalRevenue >= 0));
+    }
+
+    // Users Collection
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isOwner(userId) && isValidUserCreate(request.resource.data, userId) &&
+        (!('referredBy' in request.resource.data) || request.resource.data.referredBy != userId);
+      allow update: if isValidId(userId) && (
+        isAdmin() ||
+        (
+          isOwner(userId) &&
+          (!('uid' in resource.data) || request.resource.data.uid == resource.data.uid) &&
+          (!('role' in resource.data) || request.resource.data.role == resource.data.role) &&
+          (!('photoUrl' in request.resource.data) || isValidString(request.resource.data.photoUrl, 150000)) &&
+          (!('isBlocked' in request.resource.data) || request.resource.data.isBlocked == resource.data.get('isBlocked', false)) &&
+          (!('referralCode' in resource.data) || resource.data.referralCode == '' || request.resource.data.referralCode == resource.data.referralCode) &&
+          (!('referredBy' in resource.data) || resource.data.referredBy == '' || request.resource.data.referredBy == resource.data.referredBy) &&
+          (!('referredBy' in request.resource.data) || request.resource.data.referredBy != userId)
+        )
+      );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // Shops Collection
+    match /shops/{shopId} {
+      allow get: if isValidId(shopId);
+      allow list: if true;
+      allow create: if isValidId(shopId) && isShopkeeper() && isNotBlocked() &&
+        request.resource.data.ownerUid == request.auth.uid &&
+        request.resource.data.isApproved == false &&
+        isValidShop(request.resource.data);
+      allow update: if isValidId(shopId) && isValidShop(request.resource.data) && (
+        isAdmin() ||
+        (
+          isShopkeeper() &&
+          isNotBlocked() &&
+          resource.data.ownerUid == request.auth.uid &&
+          request.resource.data.ownerUid == resource.data.ownerUid &&
+          request.resource.data.isApproved == resource.data.isApproved
+        )
+      );
+      allow delete: if isValidId(shopId) && isAdmin();
+    }
+
+    // Products Collection
+    match /products/{productId} {
+      allow get: if isValidId(productId);
+      allow list: if true;
+      allow create: if isValidId(productId) && isShopkeeper() && isNotBlocked() &&
+        request.resource.data.shopId == request.auth.uid &&
+        isValidProduct(request.resource.data);
+      allow update: if isValidId(productId) && isValidProduct(request.resource.data) && (
+        isAdmin() ||
+        (
+          isShopkeeper() &&
+          isNotBlocked() &&
+          resource.data.shopId == request.auth.uid &&
+          request.resource.data.shopId == resource.data.shopId
+        ) ||
+        (
+          // Allow customer checkout to decrement stock only
+          isCustomer() &&
+          isNotBlocked() &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['inventoryCount', 'updatedAt']) &&
+          request.resource.data.inventoryCount < resource.data.inventoryCount &&
+          request.resource.data.inventoryCount >= 0
+        )
+      );
+      allow delete: if isValidId(productId) && (
+        isAdmin() ||
+        (isShopkeeper() && resource.data.shopId == request.auth.uid)
+      );
+    }
+
+    // Orders Collection
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && isSignedIn() && (
+        isAdmin() ||
+        resource.data.customerId == request.auth.uid ||
+        resource.data.shopId == request.auth.uid
+      );
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        resource.data.customerId == request.auth.uid ||
+        resource.data.shopId == request.auth.uid
+      );
+      allow create: if isValidId(orderId) && isSignedIn() && isNotBlocked() &&
+        request.resource.data.customerId == request.auth.uid &&
+        request.resource.data.status == 'pending' &&
+        request.resource.data.paymentStatus != 'verified' &&
+        (!('paymentVerificationStage' in request.resource.data) || request.resource.data.paymentVerificationStage != 'verified') &&
+        isValidOrder(request.resource.data);
+      allow update: if isValidId(orderId) && isSignedIn() && isNotBlocked() &&
+        isValidOrder(request.resource.data) &&
+        request.resource.data.customerId == resource.data.customerId &&
+        request.resource.data.shopId == resource.data.shopId &&
+        request.resource.data.totalAmount == resource.data.totalAmount && (
+          isAdmin() ||
+          (
+            resource.data.customerId == request.auth.uid &&
+            request.resource.data.paymentStatus != 'verified' &&
+            (!('paymentVerificationStage' in request.resource.data) || request.resource.data.paymentVerificationStage != 'verified') &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'transactionId',
+              'extractedUtr',
+              'extractedAmount',
+              'amountMatchStatus',
+              'screenshotHash',
+              'paymentScreenshotUrl',
+              'ocrPaymentApp',
+              'ocrTransactionDate',
+              'ocrStatus',
+              'paymentVerificationStage',
+              'paymentRejectionReason',
+              'isSuspicious',
+              'suspiciousReason',
+              'paymentStatus',
+              'paymentMethod',
+              'paymentChannel',
+              'paymentLabel',
+              'status',
+              'updatedAt'
+            ]) &&
+            (request.resource.data.status == resource.data.status || (resource.data.status == 'pending' && request.resource.data.status == 'cancelled'))
+          ) ||
+          (
+            resource.data.shopId == request.auth.uid &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'status',
+              'paymentStatus',
+              'paymentVerificationStage',
+              'paymentRejectionReason',
+              'referralProcessed',
+              'referralId',
+              'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(orderId) && isAdmin();
+    }
+
+    // Payments Collection
+    match /payments/{paymentId} {
+      allow get: if isValidId(paymentId) && isSignedIn() && (
+        isAdmin() ||
+        resource.data.customerId == request.auth.uid ||
+        resource.data.shopId == request.auth.uid
+      );
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        resource.data.customerId == request.auth.uid ||
+        resource.data.shopId == request.auth.uid
+      );
+      allow create: if isValidId(paymentId) && isSignedIn() && isNotBlocked() &&
+        request.resource.data.customerId == request.auth.uid &&
+        request.resource.data.status != 'verified' &&
+        isValidPayment(request.resource.data);
+      allow update: if isValidId(paymentId) && isSignedIn() && isNotBlocked() &&
+        isValidPayment(request.resource.data) &&
+        request.resource.data.customerId == resource.data.customerId &&
+        request.resource.data.shopId == resource.data.shopId &&
+        request.resource.data.orderId == resource.data.orderId &&
+        request.resource.data.amount == resource.data.amount && (
+          isAdmin() ||
+          (
+            resource.data.customerId == request.auth.uid &&
+            resource.data.status in ['pending', 'failed'] &&
+            request.resource.data.status in ['paid', 'pending'] &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'method',
+              'channel',
+              'instrumentLabel',
+              'transactionId',
+              'extractedUtr',
+              'extractedAmount',
+              'amountMatchStatus',
+              'screenshotHash',
+              'paymentScreenshotUrl',
+              'ocrPaymentApp',
+              'paymentVerificationStage',
+              'paymentRejectionReason',
+              'isSuspicious',
+              'suspiciousReason',
+              'status',
+              'updatedAt'
+            ])
+          ) ||
+          (
+            resource.data.shopId == request.auth.uid &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'status',
+              'paymentVerificationStage',
+              'paymentRejectionReason',
+              'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(paymentId) && isAdmin();
+    }
+
+    // PaymentClaims Collection (Atomic uniqueness registry for UTRs & screenshot hashes)
+    match /paymentClaims/{claimId} {
+      allow get: if isValidId(claimId) && isSignedIn();
+      allow list: if isAdmin();
+      allow create: if isValidId(claimId) && isSignedIn() && isNotBlocked() &&
+        request.resource.data.customerId == request.auth.uid &&
+        isValidPaymentClaim(request.resource.data);
+      allow update: if false;
+      allow delete: if isValidId(claimId) && isAdmin();
+    }
+
+    // PaymentAlerts Collection (Suspicious payment alerts & audit logs)
+    match /paymentAlerts/{alertId} {
+      allow get: if isValidId(alertId) && isSignedIn() && (
+        isAdmin() ||
+        resource.data.shopId == request.auth.uid
+      );
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        resource.data.shopId == request.auth.uid
+      );
+      allow create: if isValidId(alertId) && isSignedIn() && isNotBlocked() &&
+        request.resource.data.customerId == request.auth.uid &&
+        isValidPaymentAlert(request.resource.data);
+      allow update: if isValidId(alertId) && isSignedIn() && isValidPaymentAlert(request.resource.data) && (
+        isAdmin() ||
+        (
+          resource.data.shopId == request.auth.uid &&
+          request.resource.data.shopId == resource.data.shopId &&
+          request.resource.data.customerId == resource.data.customerId &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['resolved', 'paymentStatus', 'updatedAt'])
+        )
+      );
+      allow delete: if isValidId(alertId) && isAdmin();
+    }
+
+    // Notifications Collection
+    match /notifications/{notifId} {
+      allow get: if isValidId(notifId) && isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(notifId) && isSignedIn() && isNotBlocked() && isValidNotification(request.resource.data);
+      allow update: if isValidId(notifId) && isSignedIn() && (
+        isAdmin() ||
+        (
+          resource.data.userId == request.auth.uid &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isRead'])
+        )
+      );
+      allow delete: if isValidId(notifId) && isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+    }
+
+    // Categories Collection
+    match /categories/{catId} {
+      allow get: if isValidId(catId);
+      allow list: if true;
+      allow create, update, delete: if isValidId(catId) && isAdmin();
+    }
+
+    // Reviews Collection
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId);
+      allow list: if true;
+      allow create: if isValidId(reviewId) && isSignedIn() && isNotBlocked() && isValidReview(request.resource.data);
+      allow delete: if isValidId(reviewId) && isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+    }
+
+    // ReferralCodes Collection (Non-PII lookup for referral code validation)
+    match /referralCodes/{code} {
+      allow get: if isValidId(code);
+      allow list: if isAdmin();
+      allow create: if isValidId(code) && isSignedIn() && isNotBlocked() &&
+        request.resource.data.ownerUid == request.auth.uid &&
+        isValidReferralCode(request.resource.data, code);
+      allow update, delete: if isValidId(code) && isAdmin();
+    }
+
+    // ReferralPrograms Collection (Per-shop referral reward configuration)
+    match /referralPrograms/{shopId} {
+      allow get: if isValidId(shopId);
+      allow list: if true;
+      allow create, update: if isValidId(shopId) && isSignedIn() && isNotBlocked() &&
+        isValidReferralProgram(request.resource.data, shopId) && (
+          isAdmin() ||
+          (isShopkeeper() && shopId == request.auth.uid)
+        );
+      allow delete: if isValidId(shopId) && isAdmin();
+    }
+
+    // Referrals Collection (Keyed by referredUserId to prevent duplicate attribution)
+    match /referrals/{referredUserId} {
+      allow get: if isValidId(referredUserId) && isSignedIn() && (
+        isAdmin() ||
+        resource.data.referrerId == request.auth.uid ||
+        resource.data.referredUserId == request.auth.uid ||
+        (isShopkeeper() && (resource.data.shopId == request.auth.uid || resource.data.shopId == 'any'))
+      );
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        resource.data.referrerId == request.auth.uid ||
+        resource.data.referredUserId == request.auth.uid ||
+        (isShopkeeper() && resource.data.shopId == request.auth.uid)
+      );
+      allow create: if isValidId(referredUserId) && isSignedIn() && isNotBlocked() &&
+        referredUserId == request.auth.uid &&
+        request.resource.data.referredUserId == request.auth.uid &&
+        request.resource.data.referrerId != request.auth.uid &&
+        request.resource.data.status == 'pending' &&
+        isValidReferral(request.resource.data);
+      allow update: if isValidId(referredUserId) && isSignedIn() && isNotBlocked() &&
+        isValidReferral(request.resource.data) &&
+        request.resource.data.referrerId == resource.data.referrerId &&
+        request.resource.data.referredUserId == resource.data.referredUserId &&
+        request.resource.data.referralCode == resource.data.referralCode && (
+          isAdmin() ||
+          (
+            // Referred customer may bind their first qualifying order before reward payout, never self-reward
+            resource.data.referredUserId == request.auth.uid &&
+            resource.data.status == 'pending' &&
+            request.resource.data.status == 'pending' &&
+            (!('qualifyingOrderId' in resource.data) || resource.data.qualifyingOrderId == '') &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'shopId',
+              'shopName',
+              'qualifyingOrderId',
+              'orderDeliveryStatus',
+              'referrerRewardSnapshot',
+              'newCustomerRewardSnapshot',
+              'updatedAt'
+            ])
+          ) ||
+          (
+            // Owning shopkeeper may update delivery/reward status for orders belonging to their shop
+            isShopkeeper() &&
+            (resource.data.shopId == request.auth.uid || resource.data.shopId == 'any') &&
+            request.resource.data.shopId == request.auth.uid &&
+            resource.data.status in ['pending', 'qualified'] &&
+            request.resource.data.status in ['pending', 'qualified', 'rewarded', 'reversed'] &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'shopId',
+              'shopName',
+              'qualifyingOrderId',
+              'orderDeliveryStatus',
+              'referrerRewardSnapshot',
+              'newCustomerRewardSnapshot',
+              'status',
+              'rewardedAt',
+              'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(referredUserId) && isAdmin();
+    }
+
+    // Wallets Collection (Customer Smart Wallet balances — customers can NEVER self-credit)
+    match /wallets/{userId} {
+      allow get: if isValidId(userId) && isSignedIn() && (
+        isOwner(userId) ||
+        isAdmin() ||
+        isShopkeeper()
+      );
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isSignedIn() && isNotBlocked() &&
+        isValidWallet(request.resource.data, userId) && (
+          isAdmin() ||
+          (
+            isOwner(userId) &&
+            request.resource.data.balance == 0 &&
+            request.resource.data.totalCredits == 0 &&
+            request.resource.data.totalDebits == 0 &&
+            request.resource.data.get('referralEarnings', 0) == 0 &&
+            request.resource.data.get('otherRewards', 0) == 0
+          ) ||
+          (
+            // Shopkeeper initializing a customer wallet on verified referral delivery reward or order refund
+            isShopkeeper() &&
+            request.resource.data.totalDebits == 0 &&
+            request.resource.data.balance == request.resource.data.totalCredits &&
+            request.resource.data.balance <= 10000
+          )
+        );
+      allow update: if isValidId(userId) && isSignedIn() && isNotBlocked() &&
+        isValidWallet(request.resource.data, userId) &&
+        request.resource.data.userId == resource.data.userId && (
+          isAdmin() ||
+          (
+            // Customer can ONLY debit own wallet during checkout (balance strictly decreases, credits unchanged)
+            isOwner(userId) &&
+            request.resource.data.balance < resource.data.balance &&
+            request.resource.data.balance >= 0 &&
+            request.resource.data.totalCredits == resource.data.totalCredits &&
+            request.resource.data.get('referralEarnings', 0) == resource.data.get('referralEarnings', 0) &&
+            request.resource.data.get('otherRewards', 0) == resource.data.get('otherRewards', 0) &&
+            request.resource.data.totalDebits > resource.data.totalDebits
+          ) ||
+          (
+            // Shopkeeper can ONLY credit customer wallet (verified referral reward or order refund, bounded)
+            isShopkeeper() &&
+            request.resource.data.balance > resource.data.balance &&
+            (request.resource.data.balance - resource.data.balance) <= 10000 &&
+            request.resource.data.totalCredits > resource.data.totalCredits &&
+            request.resource.data.totalDebits == resource.data.totalDebits
+          )
+        );
+      allow delete: if false;
+    }
+
+    // WalletTransactions Collection (100% Immutable Financial Ledger)
+    match /walletTransactions/{txId} {
+      allow get: if isValidId(txId) && isSignedIn() && (
+        isAdmin() ||
+        resource.data.customerId == request.auth.uid ||
+        (isShopkeeper() && resource.data.shopId == request.auth.uid)
+      );
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        resource.data.customerId == request.auth.uid ||
+        (isShopkeeper() && resource.data.shopId == request.auth.uid)
+      );
+      allow create: if isValidId(txId) && isSignedIn() && isNotBlocked() &&
+        isValidWalletTransaction(request.resource.data) && (
+          isAdmin() ||
+          (
+            // Customer can ONLY create order_payment debit entries for themselves
+            request.resource.data.customerId == request.auth.uid &&
+            request.resource.data.type == 'debit' &&
+            request.resource.data.source == 'order_payment'
+          ) ||
+          (
+            // Shopkeeper can ONLY create verified referral reward or refund credits scoped to their shop
+            isShopkeeper() &&
+            request.resource.data.shopId == request.auth.uid &&
+            request.resource.data.type == 'credit' &&
+            request.resource.data.source in ['referral_referrer', 'referral_new_customer', 'order_refund'] &&
+            request.resource.data.amount <= 10000
+          )
+        );
+      allow update, delete: if false;
+    }
+
+    // AuditLogs Collection (100% Immutable Audit Trail)
+    match /auditLogs/{logId} {
+      allow get: if isValidId(logId) && isSignedIn() && (
+        isAdmin() ||
+        (isShopkeeper() && resource.data.shopId == request.auth.uid)
+      );
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        (isShopkeeper() && resource.data.shopId == request.auth.uid)
+      );
+      allow create: if isValidId(logId) && isSignedIn() && isNotBlocked() &&
+        request.resource.data.actorId == request.auth.uid &&
+        isValidAuditLog(request.resource.data) && (
+          isAdmin() ||
+          (isShopkeeper() && request.resource.data.shopId == request.auth.uid)
+        );
+      allow update, delete: if false;
+    }
+
+    // Combos Collection (Shop Owner-Managed Dynamic Combo Offers — strict shop ownership isolation)
+    match /combos/{comboId} {
+      allow get: if isValidId(comboId);
+      allow list: if true;
+      allow create: if isValidId(comboId) && isShopkeeper() && isNotBlocked() &&
+        request.resource.data.shopId == request.auth.uid &&
+        request.resource.data.get('soldCount', 0) == 0 &&
+        request.resource.data.get('totalRevenue', 0) == 0 &&
+        isValidCombo(request.resource.data);
+      allow update: if isValidId(comboId) && isSignedIn() && isNotBlocked() &&
+        isValidCombo(request.resource.data) &&
+        request.resource.data.shopId == resource.data.shopId && (
+          isAdmin() ||
+          (
+            isShopkeeper() &&
+            resource.data.shopId == request.auth.uid
+          ) ||
+          (
+            // Customer atomic checkout increments soldCount & totalRevenue only
+            isCustomer() &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['soldCount', 'totalRevenue', 'updatedAt']) &&
+            request.resource.data.soldCount > resource.data.get('soldCount', 0) &&
+            request.resource.data.totalRevenue >= resource.data.get('totalRevenue', 0)
+          )
+        );
+      allow delete: if isValidId(comboId) && isSignedIn() && isNotBlocked() && (
+        isAdmin() ||
+        (isShopkeeper() && resource.data.shopId == request.auth.uid)
+      );
+    }
+  }
+}

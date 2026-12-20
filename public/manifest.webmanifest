@@ -1,0 +1,33 @@
+{
+  "id": "/",
+  "name": "Village Mart",
+  "short_name": "Village Mart",
+  "description": "Connect directly with trusted village shops for fresh farm produce, daily staples, and doorstep delivery.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#151412",
+  "background_color": "#f7f6f2",
+  "categories": ["shopping", "food"],
+  "icons": [
+    {
+      "src": "/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

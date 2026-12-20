@@ -1,0 +1,500 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Represents a user in the system (Customer, Shopkeeper, or Admin)",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 200 },
+        "role": { "type": "string", "enum": ["customer", "shopkeeper", "admin"] },
+        "name": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 24 },
+        "photoUrl": { "type": "string", "maxLength": 150000 },
+        "isBlocked": { "type": "boolean" },
+        "addresses": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "wishlist": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "referralCode": { "type": "string", "maxLength": 24 },
+        "referredBy": { "type": "string", "maxLength": 128 },
+        "referredByCode": { "type": "string", "maxLength": 24 },
+        "referredShopId": { "type": "string", "maxLength": 128 },
+        "referralLocked": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role", "name"]
+    },
+    "Shop": {
+      "title": "Shop",
+      "description": "Represents a village shop",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 600 },
+        "address": { "type": "string", "maxLength": 300 },
+        "phone": { "type": "string", "maxLength": 24 },
+        "category": { "type": "string", "maxLength": 80 },
+        "logoUrl": { "type": "string", "maxLength": 150000 },
+        "upiQrUrl": { "type": "string", "maxLength": 150000 },
+        "upiId": { "type": "string", "maxLength": 120 },
+        "isApproved": { "type": "boolean" },
+        "isOpen": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "name", "isApproved"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "A grocery product sold by a shop",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string", "maxLength": 128 },
+        "shopId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 140 },
+        "description": { "type": "string", "maxLength": 800 },
+        "price": { "type": "number" },
+        "unit": { "type": "string", "maxLength": 40 },
+        "category": { "type": "string", "maxLength": 80 },
+        "inventoryCount": { "type": "number" },
+        "imageUrl": { "type": "string", "maxLength": 150000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["shopId", "name", "price"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "A customer's grocery order with optional smart QR payment proof verification and wallet payment split metadata",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "maxLength": 128 },
+        "shopId": { "type": "string", "maxLength": 128 },
+        "shopName": { "type": "string", "maxLength": 140 },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "customerPhone": { "type": "string", "maxLength": 24 },
+        "address": { "type": "string", "maxLength": 400 },
+        "note": { "type": "string", "maxLength": 400 },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "productId": { "type": "string" },
+              "name": { "type": "string" },
+              "price": { "type": "number" },
+              "quantity": { "type": "number" },
+              "imageUrl": { "type": "string" }
+            }
+          }
+        },
+        "totalAmount": { "type": "number" },
+        "hasCombo": { "type": "boolean" },
+        "comboOriginalTotal": { "type": "number" },
+        "comboDiscountTotal": { "type": "number" },
+        "comboSnapshots": {
+          "type": "array",
+          "items": { "type": "object" }
+        },
+        "walletAmountUsed": { "type": "number" },
+        "remainingPayable": { "type": "number" },
+        "walletTransactionId": { "type": "string", "maxLength": 128 },
+        "referralProcessed": { "type": "boolean" },
+        "referralId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["pending", "accepted", "rejected", "shipped", "delivered", "cancelled"] },
+        "paymentStatus": { "type": "string", "enum": ["pending", "paid", "verified", "failed", "refunded"] },
+        "paymentMethod": { "type": "string", "enum": ["cod", "qr", "later", "online", "wallet"] },
+        "paymentChannel": { "type": "string", "maxLength": 40 },
+        "paymentLabel": { "type": "string", "maxLength": 120 },
+        "paymentScreenshotUrl": { "type": "string", "maxLength": 150000 },
+        "screenshotHash": { "type": "string", "maxLength": 64 },
+        "transactionId": { "type": "string", "maxLength": 120 },
+        "extractedUtr": { "type": "string", "maxLength": 120 },
+        "extractedAmount": { "type": "number" },
+        "amountMatchStatus": { "type": "string", "enum": ["matched", "mismatch", "unreadable", "not_applicable"] },
+        "ocrPaymentApp": { "type": "string", "maxLength": 80 },
+        "ocrTransactionDate": { "type": "string", "maxLength": 80 },
+        "ocrStatus": { "type": "string", "maxLength": 40 },
+        "paymentVerificationStage": { "type": "string", "enum": ["awaiting_proof", "proof_uploaded", "pending_verification", "verified", "rejected"] },
+        "paymentRejectionReason": { "type": "string", "maxLength": 300 },
+        "isSuspicious": { "type": "boolean" },
+        "suspiciousReason": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["shopId", "customerId", "items", "totalAmount"]
+    },
+    "Payment": {
+      "title": "Payment",
+      "description": "A payment transaction record linked to a VillageMart order",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "maxLength": 128 },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "shopId": { "type": "string", "maxLength": 128 },
+        "shopName": { "type": "string", "maxLength": 140 },
+        "amount": { "type": "number" },
+        "currency": { "type": "string", "maxLength": 10 },
+        "method": { "type": "string", "enum": ["online", "qr", "cod", "later", "wallet"] },
+        "channel": { "type": "string", "enum": ["upi", "card", "netbanking", "qr", "cash", "khata", "wallet"] },
+        "instrumentLabel": { "type": "string", "maxLength": 120 },
+        "transactionId": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["pending", "paid", "verified", "failed", "refunded"] },
+        "paymentScreenshotUrl": { "type": "string", "maxLength": 150000 },
+        "screenshotHash": { "type": "string", "maxLength": 64 },
+        "extractedUtr": { "type": "string", "maxLength": 120 },
+        "extractedAmount": { "type": "number" },
+        "amountMatchStatus": { "type": "string", "maxLength": 30 },
+        "ocrPaymentApp": { "type": "string", "maxLength": 80 },
+        "paymentVerificationStage": { "type": "string", "maxLength": 40 },
+        "paymentRejectionReason": { "type": "string", "maxLength": 300 },
+        "isSuspicious": { "type": "boolean" },
+        "suspiciousReason": { "type": "string", "maxLength": 400 },
+        "itemsSummary": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderId", "customerId", "shopId", "amount", "method", "channel", "status"]
+    },
+    "PaymentClaim": {
+      "title": "PaymentClaim",
+      "description": "Atomic uniqueness registry for UTR references and screenshot SHA-256 hashes preventing duplicate proof reuse",
+      "type": "object",
+      "properties": {
+        "claimType": { "type": "string", "enum": ["utr", "screenshot_hash"] },
+        "value": { "type": "string", "maxLength": 120 },
+        "orderId": { "type": "string", "maxLength": 128 },
+        "shopId": { "type": "string", "maxLength": 128 },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "amount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["claimType", "value", "orderId", "shopId", "customerId"]
+    },
+    "PaymentAlert": {
+      "title": "PaymentAlert",
+      "description": "Suspicious payment detection alerts and security audit logs visible to Admins and the owning Shopkeeper",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "maxLength": 128 },
+        "shopId": { "type": "string", "maxLength": 128 },
+        "shopName": { "type": "string", "maxLength": 140 },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "customerEmail": { "type": "string", "maxLength": 200 },
+        "orderAmount": { "type": "number" },
+        "extractedAmount": { "type": "number" },
+        "extractedUtr": { "type": "string", "maxLength": 120 },
+        "screenshotHash": { "type": "string", "maxLength": 64 },
+        "paymentScreenshotUrl": { "type": "string", "maxLength": 150000 },
+        "alertType": {
+          "type": "string",
+          "enum": [
+            "amount_mismatch",
+            "duplicate_utr",
+            "reused_screenshot",
+            "failed_transaction",
+            "invalid_screenshot",
+            "unreadable_screenshot",
+            "utr_inconsistency",
+            "repeated_failures",
+            "shop_qr_mismatch",
+            "order_mismatch",
+            "manual_review"
+          ]
+        },
+        "severity": { "type": "string", "enum": ["low", "medium", "high", "critical"] },
+        "reason": { "type": "string", "maxLength": 500 },
+        "paymentStatus": { "type": "string", "maxLength": 40 },
+        "resolved": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["shopId", "customerId", "orderAmount", "alertType", "severity", "reason"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "A system notification for a user",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 120 },
+        "message": { "type": "string", "maxLength": 500 },
+        "type": { "type": "string", "maxLength": 40 },
+        "orderId": { "type": "string", "maxLength": 128 },
+        "isRead": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "message"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Product categories",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 300 },
+        "imageUrl": { "type": "string", "maxLength": 2000 }
+      },
+      "required": ["name"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Customer rating and review for a product or shop",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string", "maxLength": 128 },
+        "shopId": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "userName": { "type": "string", "maxLength": 120 },
+        "rating": { "type": "number" },
+        "comment": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["productId", "shopId", "userId", "rating"]
+    },
+    "ReferralCode": {
+      "title": "ReferralCode",
+      "description": "Public non-PII registry mapping each customer's unique referral code to their user ID",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "maxLength": 24 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "ownerName": { "type": "string", "maxLength": 120 },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "ownerUid", "active"]
+    },
+    "ReferralProgram": {
+      "title": "ReferralProgram",
+      "description": "Shop-scoped referral & earn configuration managed by each Shop Owner or Platform Admin",
+      "type": "object",
+      "properties": {
+        "shopId": { "type": "string", "maxLength": 128 },
+        "shopName": { "type": "string", "maxLength": 140 },
+        "enabled": { "type": "boolean" },
+        "referrerReward": { "type": "number" },
+        "newCustomerReward": { "type": "number" },
+        "minOrderAmount": { "type": "number" },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["shopId", "enabled", "referrerReward", "newCustomerReward"]
+    },
+    "Referral": {
+      "title": "Referral",
+      "description": "Immutable referral attribution record keyed by referredUserId preventing duplicate attribution and double crediting",
+      "type": "object",
+      "properties": {
+        "referralId": { "type": "string", "maxLength": 128 },
+        "referrerId": { "type": "string", "maxLength": 128 },
+        "referrerName": { "type": "string", "maxLength": 120 },
+        "referredUserId": { "type": "string", "maxLength": 128 },
+        "referredUserName": { "type": "string", "maxLength": 120 },
+        "referralCode": { "type": "string", "maxLength": 24 },
+        "shopId": { "type": "string", "maxLength": 128 },
+        "shopName": { "type": "string", "maxLength": 140 },
+        "referrerRewardSnapshot": { "type": "number" },
+        "newCustomerRewardSnapshot": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "qualified", "rewarded", "reversed", "flagged"] },
+        "qualifyingOrderId": { "type": "string", "maxLength": 128 },
+        "orderDeliveryStatus": { "type": "string", "maxLength": 40 },
+        "suspiciousFlag": { "type": "boolean" },
+        "suspiciousReason": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "rewardedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["referrerId", "referredUserId", "referralCode", "status"]
+    },
+    "Wallet": {
+      "title": "Wallet",
+      "description": "Customer Smart Wallet balance summary with atomic credit and debit integrity",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "userName": { "type": "string", "maxLength": 120 },
+        "balance": { "type": "number" },
+        "totalCredits": { "type": "number" },
+        "totalDebits": { "type": "number" },
+        "referralEarnings": { "type": "number" },
+        "otherRewards": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "balance", "totalCredits", "totalDebits"]
+    },
+    "WalletTransaction": {
+      "title": "WalletTransaction",
+      "description": "Immutable financial transaction ledger entry for customer wallets",
+      "type": "object",
+      "properties": {
+        "transactionId": { "type": "string", "maxLength": 128 },
+        "referenceId": { "type": "string", "maxLength": 128 },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "type": { "type": "string", "enum": ["credit", "debit"] },
+        "source": {
+          "type": "string",
+          "enum": [
+            "referral_referrer",
+            "referral_new_customer",
+            "order_payment",
+            "order_refund",
+            "admin_credit",
+            "admin_debit",
+            "reward_bonus",
+            "referral_reversal"
+          ]
+        },
+        "amount": { "type": "number" },
+        "balanceAfter": { "type": "number" },
+        "description": { "type": "string", "maxLength": 300 },
+        "orderId": { "type": "string", "maxLength": 128 },
+        "shopId": { "type": "string", "maxLength": 128 },
+        "referralId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["completed", "reversed", "failed"] },
+        "actorId": { "type": "string", "maxLength": 128 },
+        "actorRole": { "type": "string", "maxLength": 40 },
+        "reason": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["transactionId", "customerId", "type", "source", "amount", "balanceAfter", "description", "status"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable administrative and shopkeeper audit log for referral settings and manual wallet adjustments",
+      "type": "object",
+      "properties": {
+        "actorId": { "type": "string", "maxLength": 128 },
+        "actorRole": { "type": "string", "maxLength": 40 },
+        "actorEmail": { "type": "string", "maxLength": 200 },
+        "action": { "type": "string", "maxLength": 80 },
+        "targetType": { "type": "string", "maxLength": 60 },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "shopId": { "type": "string", "maxLength": 128 },
+        "amount": { "type": "number" },
+        "reason": { "type": "string", "maxLength": 400 },
+        "metadata": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorId", "actorRole", "action", "targetType", "targetId"]
+    },
+    "Combo": {
+      "title": "Combo",
+      "description": "A Shop Owner-managed multi-product combo offer with percentage-only discount and dynamic product pricing",
+      "type": "object",
+      "properties": {
+        "shopId": { "type": "string", "maxLength": 128 },
+        "shopName": { "type": "string", "maxLength": 140 },
+        "title": { "type": "string", "maxLength": 140 },
+        "description": { "type": "string", "maxLength": 800 },
+        "coverImageUrl": { "type": "string", "maxLength": 150000 },
+        "discountPercentage": { "type": "number" },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "productId": { "type": "string", "maxLength": 128 },
+              "name": { "type": "string", "maxLength": 140 },
+              "quantity": { "type": "number" },
+              "unit": { "type": "string", "maxLength": 40 },
+              "imageUrl": { "type": "string", "maxLength": 150000 },
+              "priceSnapshot": { "type": "number" }
+            }
+          }
+        },
+        "status": { "type": "string", "enum": ["active", "paused"] },
+        "startDate": { "type": "string", "maxLength": 40 },
+        "endDate": { "type": "string", "maxLength": 40 },
+        "stockLimit": { "type": "number" },
+        "soldCount": { "type": "number" },
+        "totalRevenue": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["shopId", "title", "discountPercentage", "items", "status"]
+    }
+  },
+  "firestore": {
+    "users": {
+      "schema": "User",
+      "description": "Collection of users"
+    },
+    "shops": {
+      "schema": "Shop",
+      "description": "Collection of village shops"
+    },
+    "products": {
+      "schema": "Product",
+      "description": "Collection of available products"
+    },
+    "orders": {
+      "schema": "Order",
+      "description": "Collection of customer orders"
+    },
+    "payments": {
+      "schema": "Payment",
+      "description": "Collection of online and village payment transaction records"
+    },
+    "paymentClaims": {
+      "schema": "PaymentClaim",
+      "description": "Atomic uniqueness claims preventing duplicate UTR or screenshot hash reuse"
+    },
+    "paymentAlerts": {
+      "schema": "PaymentAlert",
+      "description": "Suspicious payment alerts and audit records scoped by shop and platform admin"
+    },
+    "notifications": {
+      "schema": "Notification",
+      "description": "Collection of user notifications"
+    },
+    "categories": {
+      "schema": "Category",
+      "description": "Product categories"
+    },
+    "reviews": {
+      "schema": "Review",
+      "description": "Collection of customer product reviews"
+    },
+    "referralCodes": {
+      "schema": "ReferralCode",
+      "description": "Non-PII lookup registry mapping customer referral codes to owner UIDs"
+    },
+    "referralPrograms": {
+      "schema": "ReferralProgram",
+      "description": "Per-shop referral reward program settings"
+    },
+    "referrals": {
+      "schema": "Referral",
+      "description": "Two-sided referral attribution records keyed by referred customer UID"
+    },
+    "wallets": {
+      "schema": "Wallet",
+      "description": "Customer Smart Wallet balance records"
+    },
+    "walletTransactions": {
+      "schema": "WalletTransaction",
+      "description": "Immutable customer wallet transaction ledger"
+    },
+    "auditLogs": {
+      "schema": "AuditLog",
+      "description": "Immutable security and financial audit trail"
+    },
+    "combos": {
+      "schema": "Combo",
+      "description": "Shop Owner-managed dynamic combo offers with percentage discounts"
+    }
+  }
+}

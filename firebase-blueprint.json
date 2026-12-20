@@ -1,0 +1,1194 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Represents a user in the system (Customer, Shopkeeper, or Admin)",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 200 },
+        "role": { "type": "string", "enum": ["customer", "shopkeeper", "admin"] },
+        "name": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 24 },
+        "photoUrl": { "type": "string", "maxLength": 150000 },
+        "isBlocked": { "type": "boolean" },
+        "addresses": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "wishlist": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "referralCode": { "type": "string", "maxLength": 24 },
+        "referredBy": { "type": "string", "maxLength": 128 },
+        "referredByCode": { "type": "string", "maxLength": 24 },
+        "referredShopId": { "type": "string", "maxLength": 128 },
+        "referralLocked": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role", "name"]
+    },
+    "Shop": {
+      "title": "Shop",
+      "description": "Represents a village shop",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 600 },
+        "address": { "type": "string", "maxLength": 300 },
+        "phone": { "type": "string", "maxLength": 24 },
+        "category": { "type": "string", "maxLength": 80 },
+        "logoUrl": { "type": "string", "maxLength": 150000 },
+        "upiQrUrl": { "type": "string", "maxLength": 150000 },
+        "upiId": { "type": "string", "maxLength": 120 },
+        "isApproved": { "type": "boolean" },
+        "isOpen": { "type": "boolean" },
+        "closedReason": { "type": "string", "maxLength": 160 },
+        "closedMessage": { "type": "string", "maxLength": 300 },
+        "expectedReopenAt": { "type": "string", "maxLength": 64 },
+        "statusUpdatedAt": { "type": "string", "maxLength": 64 },
+        "membershipEnabled": { "type": "boolean" },
+        "membershipPrice": { "type": "number" },
+        "membershipCardColor": { "type": "string", "maxLength": 32 },
+        "membershipValidityDays": { "type": "number" },
+        "membershipDiscountPercent": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "name", "isApproved"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "A grocery product sold by a shop",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string", "maxLength": 128 },
+        "shopId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 140 },
+        "description": { "type": "string", "maxLength": 800 },
+        "price": { "type": "number" },
+        "unit": { "type": "string", "maxLength": 40 },
+        "category": { "type": "string", "maxLength": 80 },
+        "inventoryCount": { "type": "number" },
+        "imageUrl": { "type": "string", "maxLength": 150000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["shopId", "name", "price"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "A customer's grocery order with optional smart QR payment proof verification and wallet payment split metadata",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "maxLength": 128 },
+        "shopId": { "type": "string", "maxLength": 128 },
+        "shopName": { "type": "string", "maxLength": 140 },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "customerPhone": { "type": "string", "maxLength": 24 },
+        "address": { "type": "string", "maxLength": 400 },
+        "note": { "type": "string", "maxLength": 400 },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "productId": { "type": "string" },
+              "name": { "type": "string" },
+              "price": { "type": "number" },
+              "quantity": { "type": "number" },
+              "imageUrl": { "type": "string" }
+            }
+          }
+        },
+        "totalAmount": { "type": "number" },
+        "hasCombo": { "type": "boolean" },
+        "comboOriginalTotal": { "type": "number" },
+        "comboDiscountTotal": { "type": "number" },
+        "comboSnapshots": {
+          "type": "array",
+          "items": { "type": "object" }
+        },
+        "walletAmountUsed": { "type": "number" },
+        "remainingPayable": { "type": "number" },
+        "walletTransactionId": { "type": "string", "maxLength": 128 },
+        "membershipCardId": { "type": "string", "maxLength": 128 },
+        "membershipNumber": { "type": "string", "maxLength": 64 },
+        "membershipDiscountPercent": { "type": "number" },
+        "membershipDiscountAmount": { "type": "number" },
+        "membershipOriginalTotal": { "type": "number" },
+        "referralProcessed": { "type": "boolean" },
+        "referralId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["pending", "accepted", "rejected", "shipped", "delivered", "cancelled"] },
+        "paymentStatus": { "type": "string", "enum": ["pending", "paid", "verified", "failed", "refunded"] },
+        "paymentMethod": { "type": "string", "enum": ["cod", "qr", "later", "online", "wallet"] },
+        "paymentChannel": { "type": "string", "maxLength": 40 },
+        "paymentLabel": { "type": "string", "maxLength": 120 },
+        "paymentScreenshotUrl": { "type": "string", "maxLength": 150000 },
+        "screenshotHash": { "type": "string", "maxLength": 64 },
+        "transactionId": { "type": "string", "maxLength": 120 },
+        "extractedUtr": { "type": "string", "maxLength": 120 },
+        "extractedAmount": { "type": "number" },
+        "amountMatchStatus": { "type": "string", "enum": ["matched", "mismatch", "unreadable", "not_applicable"] },
+        "ocrPaymentApp": { "type": "string", "maxLength": 80 },
+        "ocrTransactionDate": { "type": "string", "maxLength": 80 },
+        "ocrStatus": { "type": "string", "maxLength": 40 },
+        "paymentVerificationStage": { "type": "string", "enum": ["awaiting_proof", "proof_uploaded", "pending_verification", "verified", "rejected"] },
+        "paymentRejectionReason": { "type": "string", "maxLength": 300 },
+        "isSuspicious": { "type": "boolean" },
+        "suspiciousReason": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["shopId", "customerId", "items", "totalAmount"]
+    },
+    "Payment": {
+      "title": "Payment",
+      "description": "A payment transaction record linked to a VillageMart order",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "maxLength": 128 },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "shopId": { "type": "string", "maxLength": 128 },
+        "shopName": { "type": "string", "maxLength": 140 },
+        "amount": { "type": "number" },
+        "currency": { "type": "string", "maxLength": 10 },
+        "method": { "type": "string", "enum": ["online", "qr", "cod", "later", "wallet"] },
+        "channel": { "type": "string", "enum": ["upi", "card", "netbanking", "qr", "cash", "khata", "wallet"] },
+        "instrumentLabel": { "type": "string", "maxLength": 120 },
+        "transactionId": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["pending", "paid", "verified", "failed", "refunded"] },
+        "paymentScreenshotUrl": { "type": "string", "maxLength": 150000 },
+        "screenshotHash": { "type": "string", "maxLength": 64 },
+        "extractedUtr": { "type": "string", "maxLength": 120 },
+        "extractedAmount": { "type": "number" },
+        "amountMatchStatus": { "type": "string", "maxLength": 30 },
+        "ocrPaymentApp": { "type": "string", "maxLength": 80 },
+        "paymentVerificationStage": { "type": "string", "maxLength": 40 },
+        "paymentRejectionReason": { "type": "string", "maxLength": 300 },
+        "isSuspicious": { "type": "boolean" },
+        "suspiciousReason": { "type": "string", "maxLength": 400 },
+        "itemsSummary": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderId", "customerId", "shopId", "amount", "method", "channel", "status"]
+    },
+    "PaymentClaim": {
+      "title": "PaymentClaim",
+      "description": "Atomic uniqueness registry for UTR references and screenshot SHA-256 hashes preventing duplicate proof reuse",
+      "type": "object",
+      "properties": {
+        "claimType": { "type": "string", "enum": ["utr", "screenshot_hash"] },
+        "value": { "type": "string", "maxLength": 120 },
+        "orderId": { "type": "string", "maxLength": 128 },
+        "shopId": { "type": "string", "maxLength": 128 },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "amount": { "type": "number" },
+        "claimScope": { "type": "string", "enum": ["order", "membership", "katha"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["claimType", "value", "orderId", "shopId", "customerId"]
+    },
+    "PaymentAlert": {
+      "title": "PaymentAlert",
+      "description": "Suspicious payment detection alerts and security audit logs visible to Admins and the owning Shopkeeper",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "maxLength": 128 },
+        "shopId": { "type": "string", "maxLength": 128 },
+        "shopName": { "type": "string", "maxLength": 140 },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "customerEmail": { "type": "string", "maxLength": 200 },
+        "orderAmount": { "type": "number" },
+        "extractedAmount": { "type": "number" },
+        "extractedUtr": { "type": "string", "maxLength": 120 },
+        "screenshotHash": { "type": "string", "maxLength": 64 },
+        "paymentScreenshotUrl": { "type": "string", "maxLength": 150000 },
+        "alertType": {
+          "type": "string",
+          "enum": [
+            "amount_mismatch",
+            "duplicate_utr",
+            "reused_screenshot",
+            "failed_transaction",
+            "invalid_screenshot",
+            "unreadable_screenshot",
+            "utr_inconsistency",
+            "repeated_failures",
+            "shop_qr_mismatch",
+            "order_mismatch",
+            "manual_review"
+          ]
+        },
+        "severity": { "type": "string", "enum": ["low", "medium", "high", "critical"] },
+        "reason": { "type": "string", "maxLength": 500 },
+        "paymentStatus": { "type": "string", "maxLength": 40 },
+        "resolved": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["shopId", "customerId", "orderAmount", "alertType", "severity", "reason"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "A system notification for a user",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 120 },
+        "message": { "type": "string", "maxLength": 500 },
+        "type": { "type": "string", "maxLength": 40 },
+        "orderId": { "type": "string", "maxLength": 128 },
+        "isRead": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "message"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Product categories",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 300 },
+        "imageUrl": { "type": "string", "maxLength": 2000 }
+      },
+      "required": ["name"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Customer rating and review for a product or shop",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string", "maxLength": 128 },
+        "shopId": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "userName": { "type": "string", "maxLength": 120 },
+        "rating": { "type": "number" },
+        "comment": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["productId", "shopId", "userId", "rating"]
+    },
+    "ReferralCode": {
+      "title": "ReferralCode",
+      "description": "Public non-PII registry mapping each customer's unique referral code to their user ID",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "maxLength": 24 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "ownerName": { "type": "string", "maxLength": 120 },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "ownerUid", "active"]
+    },
+    "ReferralProgram": {
+      "title": "ReferralProgram",
+      "description": "Shop-scoped referral & earn configuration managed by each Shop Owner or Platform Admin",
+      "type": "object",
+      "properties": {
+        "shopId": { "type": "string", "maxLength": 128 },
+        "shopName": { "type": "string", "maxLength": 140 },
+        "enabled": { "type": "boolean" },
+        "referrerReward": { "type": "number" },
+        "newCustomerReward": { "type": "number" },
+        "minOrderAmount": { "type": "number" },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["shopId", "enabled", "referrerReward", "newCustomerReward"]
+    },
+    "Referral": {
+      "title": "Referral",
+      "description": "Immutable referral attribution record keyed by referredUserId preventing duplicate attribution and double crediting",
+      "type": "object",
+      "properties": {
+        "referralId": { "type": "string", "maxLength": 128 },
+        "referrerId": { "type": "string", "maxLength": 128 },
+        "referrerName": { "type": "string", "maxLength": 120 },
+        "referredUserId": { "type": "string", "maxLength": 128 },
+        "referredUserName": { "type": "string", "maxLength": 120 },
+        "referralCode": { "type": "string", "maxLength": 24 },
+        "shopId": { "type": "string", "maxLength": 128 },
+        "shopName": { "type": "string", "maxLength": 140 },
+        "referrerRewardSnapshot": { "type": "number" },
+        "newCustomerRewardSnapshot": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "qualified", "rewarded", "reversed", "flagged"] },
+        "qualifyingOrderId": { "type": "string", "maxLength": 128 },
+        "orderDeliveryStatus": { "type": "string", "maxLength": 40 },
+        "suspiciousFlag": { "type": "boolean" },
+        "suspiciousReason": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "rewardedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["referrerId", "referredUserId", "referralCode", "status"]
+    },
+    "Wallet": {
+      "title": "Wallet",
+      "description": "Customer Smart Wallet balance summary with atomic credit and debit integrity",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "userName": { "type": "string", "maxLength": 120 },
+        "balance": { "type": "number" },
+        "totalCredits": { "type": "number" },
+        "totalDebits": { "type": "number" },
+        "referralEarnings": { "type": "number" },
+        "otherRewards": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "balance", "totalCredits", "totalDebits"]
+    },
+    "WalletTransaction": {
+      "title": "WalletTransaction",
+      "description": "Immutable financial transaction ledger entry for customer wallets",
+      "type": "object",
+      "properties": {
+        "transactionId": { "type": "string", "maxLength": 128 },
+        "referenceId": { "type": "string", "maxLength": 128 },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "type": { "type": "string", "enum": ["credit", "debit"] },
+        "source": {
+          "type": "string",
+          "enum": [
+            "referral_referrer",
+            "referral_new_customer",
+            "order_payment",
+            "order_refund",
+            "admin_credit",
+            "admin_debit",
+            "reward_bonus",
+            "referral_reversal"
+          ]
+        },
+        "amount": { "type": "number" },
+        "balanceAfter": { "type": "number" },
+        "description": { "type": "string", "maxLength": 300 },
+        "orderId": { "type": "string", "maxLength": 128 },
+        "shopId": { "type": "string", "maxLength": 128 },
+        "referralId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["completed", "reversed", "failed"] },
+        "actorId": { "type": "string", "maxLength": 128 },
+        "actorRole": { "type": "string", "maxLength": 40 },
+        "reason": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["transactionId", "customerId", "type", "source", "amount", "balanceAfter", "description", "status"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable administrative and shopkeeper audit log for referral settings and manual wallet adjustments",
+      "type": "object",
+      "properties": {
+        "actorId": { "type": "string", "maxLength": 128 },
+        "actorRole": { "type": "string", "maxLength": 40 },
+        "actorEmail": { "type": "string", "maxLength": 200 },
+        "action": { "type": "string", "maxLength": 80 },
+        "targetType": { "type": "string", "maxLength": 60 },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "shopId": { "type": "string", "maxLength": 128 },
+        "amount": { "type": "number" },
+        "reason": { "type": "string", "maxLength": 400 },
+        "metadata": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorId", "actorRole", "action", "targetType", "targetId"]
+    },
+    "Combo": {
+      "title": "Combo",
+      "description": "A Shop Owner-managed multi-product combo offer with percentage-only discount and dynamic product pricing",
+      "type": "object",
+      "properties": {
+        "shopId": { "type": "string", "maxLength": 128 },
+        "shopName": { "type": "string", "maxLength": 140 },
+        "title": { "type": "string", "maxLength": 140 },
+        "description": { "type": "string", "maxLength": 800 },
+        "coverImageUrl": { "type": "string", "maxLength": 150000 },
+        "discountPercentage": { "type": "number" },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "productId": { "type": "string", "maxLength": 128 },
+              "name": { "type": "string", "maxLength": 140 },
+              "quantity": { "type": "number" },
+              "unit": { "type": "string", "maxLength": 40 },
+              "imageUrl": { "type": "string", "maxLength": 150000 },
+              "priceSnapshot": { "type": "number" }
+            }
+          }
+        },
+        "status": { "type": "string", "enum": ["active", "paused"] },
+        "startDate": { "type": "string", "maxLength": 40 },
+        "endDate": { "type": "string", "maxLength": 40 },
+        "stockLimit": { "type": "number" },
+        "soldCount": { "type": "number" },
+        "totalRevenue": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["shopId", "title", "discountPercentage", "items", "status"]
+    },
+    "PushDevice": {
+      "title": "PushDevice",
+      "description": "Registered Firebase Cloud Messaging (FCM) push notification device token scoped strictly to its owning user",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "role": { "type": "string", "enum": ["customer", "shopkeeper", "admin"] },
+        "shopId": { "type": "string", "maxLength": 128 },
+        "shopOwnerId": { "type": "string", "maxLength": 128 },
+        "token": { "type": "string", "maxLength": 512 },
+        "tokenHash": { "type": "string", "maxLength": 64 },
+        "platform": { "type": "string", "maxLength": 40 },
+        "userAgentSummary": { "type": "string", "maxLength": 160 },
+        "isActive": { "type": "boolean" },
+        "lastError": { "type": "string", "maxLength": 240 },
+        "lastRegisteredAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "role", "token", "tokenHash", "isActive"]
+    },
+    "PushEvent": {
+      "title": "PushEvent",
+      "description": "Server-generated FCM push notification event and delivery attempt audit log for idempotency and reliability tracking",
+      "type": "object",
+      "properties": {
+        "eventId": { "type": "string", "maxLength": 128 },
+        "eventType": {
+          "type": "string",
+          "enum": [
+            "new_order",
+            "order_placed",
+            "order_status_changed",
+            "customer_cancelled",
+            "payment_verified",
+            "payment_rejected",
+            "shop_alert"
+          ]
+        },
+        "orderId": { "type": "string", "maxLength": 128 },
+        "shopId": { "type": "string", "maxLength": 128 },
+        "recipientUserId": { "type": "string", "maxLength": 128 },
+        "recipientRole": { "type": "string", "enum": ["customer", "shopkeeper", "admin"] },
+        "title": { "type": "string", "maxLength": 140 },
+        "body": { "type": "string", "maxLength": 400 },
+        "status": {
+          "type": "string",
+          "enum": [
+            "sent",
+            "partial",
+            "no_tokens",
+            "skipped_missing_credentials",
+            "failed",
+            "duplicate_skipped"
+          ]
+        },
+        "attemptedTokens": { "type": "number" },
+        "deliveredCount": { "type": "number" },
+        "failedCount": { "type": "number" },
+        "invalidTokensRemoved": { "type": "number" },
+        "errorSummary": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["eventId", "eventType", "recipientUserId", "recipientRole", "status"]
+    },
+    "ShopMembershipSetting": {
+      "title": "ShopMembershipSetting",
+      "description": "Shop Owner controlled configuration for paid shop-specific digital memberships with fixed 2% discount",
+      "type": "object",
+      "properties": {
+        "shopId": { "type": "string", "maxLength": 128 },
+        "shopName": { "type": "string", "maxLength": 140 },
+        "shopLogoUrl": { "type": "string", "maxLength": 150000 },
+        "enabled": { "type": "boolean" },
+        "price": { "type": "number" },
+        "discountPercent": { "type": "number" },
+        "validityDays": { "type": "number" },
+        "termsText": { "type": "string", "maxLength": 2000 },
+        "renewalsEnabled": { "type": "boolean" },
+        "supportedPaymentMethods": {
+          "type": "array",
+          "items": { "type": "string", "enum": ["shop_qr", "online", "offline_cash"] }
+        },
+        "cardColorId": { "type": "string", "maxLength": 40 },
+        "cardColorHex": { "type": "string", "maxLength": 16 },
+        "upiId": { "type": "string", "maxLength": 120 },
+        "upiQrUrl": { "type": "string", "maxLength": 150000 },
+        "cashInstructions": { "type": "string", "maxLength": 400 },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["shopId", "enabled", "price", "discountPercent", "validityDays", "cardColorHex"]
+    },
+    "MembershipApplication": {
+      "title": "MembershipApplication",
+      "description": "Customer membership application or renewal request isolated strictly per shop",
+      "type": "object",
+      "properties": {
+        "applicationId": { "type": "string", "maxLength": 128 },
+        "applicationReference": { "type": "string", "maxLength": 64 },
+        "shopId": { "type": "string", "maxLength": 128 },
+        "shopName": { "type": "string", "maxLength": 140 },
+        "shopLogoUrl": { "type": "string", "maxLength": 150000 },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "customerEmail": { "type": "string", "maxLength": 200 },
+        "applicationType": { "type": "string", "enum": ["new", "renewal"] },
+        "source": { "type": "string", "enum": ["online_application", "offline_cash", "renewal"] },
+        "paymentMethod": { "type": "string", "enum": ["shop_qr", "online", "offline_cash"] },
+        "priceSnapshot": { "type": "number" },
+        "validityDaysSnapshot": { "type": "number" },
+        "discountPercentSnapshot": { "type": "number" },
+        "termsSnapshot": { "type": "string", "maxLength": 2000 },
+        "cardColorHexSnapshot": { "type": "string", "maxLength": 16 },
+        "cardColorIdSnapshot": { "type": "string", "maxLength": 40 },
+        "termsAccepted": { "type": "boolean" },
+        "status": {
+          "type": "string",
+          "enum": [
+            "submitted",
+            "payment_pending",
+            "payment_submitted",
+            "verification_pending",
+            "under_review",
+            "approved",
+            "active",
+            "rejected"
+          ]
+        },
+        "rejectionReason": { "type": "string", "maxLength": 400 },
+        "paymentId": { "type": "string", "maxLength": 128 },
+        "cardId": { "type": "string", "maxLength": 128 },
+        "reviewedBy": { "type": "string", "maxLength": 128 },
+        "reviewedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["shopId", "customerId", "applicationType", "paymentMethod", "priceSnapshot", "discountPercentSnapshot", "status"]
+    },
+    "MembershipPayment": {
+      "title": "MembershipPayment",
+      "description": "Isolated membership fee payment record scoped strictly to issuing shop",
+      "type": "object",
+      "properties": {
+        "paymentId": { "type": "string", "maxLength": 128 },
+        "applicationId": { "type": "string", "maxLength": 128 },
+        "shopId": { "type": "string", "maxLength": 128 },
+        "shopName": { "type": "string", "maxLength": 140 },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "amount": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["shop_qr", "online", "offline_cash"] },
+        "channel": { "type": "string", "maxLength": 40 },
+        "instrumentLabel": { "type": "string", "maxLength": 120 },
+        "verificationStatus": { "type": "string", "enum": ["pending", "submitted", "verified", "rejected"] },
+        "utrNumber": { "type": "string", "maxLength": 120 },
+        "screenshotHash": { "type": "string", "maxLength": 64 },
+        "screenshotPreview": { "type": "string", "maxLength": 150000 },
+        "gatewayTransactionId": { "type": "string", "maxLength": 120 },
+        "receiptReference": { "type": "string", "maxLength": 120 },
+        "verificationToken": { "type": "string", "maxLength": 600 },
+        "rejectionReason": { "type": "string", "maxLength": 400 },
+        "verifiedBy": { "type": "string", "maxLength": 128 },
+        "verifiedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["applicationId", "shopId", "customerId", "amount", "paymentMethod", "verificationStatus"]
+    },
+    "MembershipCard": {
+      "title": "MembershipCard",
+      "description": "Activated shop-specific paid digital membership card keyed deterministically per (shopId, customerId)",
+      "type": "object",
+      "properties": {
+        "cardId": { "type": "string", "maxLength": 128 },
+        "membershipNumber": { "type": "string", "maxLength": 64 },
+        "shopId": { "type": "string", "maxLength": 128 },
+        "shopName": { "type": "string", "maxLength": 140 },
+        "shopLogoUrl": { "type": "string", "maxLength": 150000 },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "customerEmail": { "type": "string", "maxLength": 200 },
+        "status": { "type": "string", "enum": ["active", "expired", "suspended"] },
+        "discountPercent": { "type": "number" },
+        "pricePaidSnapshot": { "type": "number" },
+        "validityDaysSnapshot": { "type": "number" },
+        "termsSnapshot": { "type": "string", "maxLength": 2000 },
+        "cardColorId": { "type": "string", "maxLength": 40 },
+        "cardColorHex": { "type": "string", "maxLength": 16 },
+        "source": { "type": "string", "enum": ["online_application", "offline_cash", "renewal"] },
+        "receiptReference": { "type": "string", "maxLength": 120 },
+        "applicationId": { "type": "string", "maxLength": 128 },
+        "qrSignature": { "type": "string", "maxLength": 700 },
+        "issuedAtMs": { "type": "number" },
+        "expiresAtMs": { "type": "number" },
+        "issuedAt": { "type": "string", "format": "date-time" },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "renewedCount": { "type": "number" },
+        "usageCount": { "type": "number" },
+        "totalDiscountSaved": { "type": "number" },
+        "lastUsedOrderId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["cardId", "membershipNumber", "shopId", "customerId", "status", "discountPercent", "pricePaidSnapshot", "expiresAtMs"]
+    },
+    "MembershipDiscountSnapshot": {
+      "title": "MembershipDiscountSnapshot",
+      "description": "Immutable per-order 2% membership discount history snapshot tied strictly to issuing shop",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "maxLength": 128 },
+        "shopId": { "type": "string", "maxLength": 128 },
+        "shopName": { "type": "string", "maxLength": 140 },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "cardId": { "type": "string", "maxLength": 128 },
+        "membershipNumber": { "type": "string", "maxLength": 64 },
+        "discountPercent": { "type": "number" },
+        "eligibleSubtotal": { "type": "number" },
+        "discountAmount": { "type": "number" },
+        "netShopTotal": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderId", "shopId", "customerId", "cardId", "discountPercent", "eligibleSubtotal", "discountAmount", "netShopTotal"]
+    },
+    "MembershipAuditLog": {
+      "title": "MembershipAuditLog",
+      "description": "Immutable membership security and financial audit trail",
+      "type": "object",
+      "properties": {
+        "logId": { "type": "string", "maxLength": 128 },
+        "shopId": { "type": "string", "maxLength": 128 },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "actorRole": { "type": "string", "maxLength": 40 },
+        "targetCustomerId": { "type": "string", "maxLength": 128 },
+        "action": { "type": "string", "maxLength": 80 },
+        "summary": { "type": "string", "maxLength": 400 },
+        "metadata": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["shopId", "actorUid", "actorRole", "action", "summary"]
+    },
+    "CustomerLookupKey": {
+      "title": "CustomerLookupKey",
+      "description": "Hash-keyed non-PII customer confirmation directory for Shop Owner offline cash membership assignment (no list queries permitted)",
+      "type": "object",
+      "properties": {
+        "customerId": { "type": "string", "maxLength": 128 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "maskedHint": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["customer"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["customerId", "displayName", "maskedHint", "role"]
+    },
+    "KathaCustomer": {
+      "title": "KathaCustomer",
+      "description": "Shop-scoped in-store credit customer directory isolated by shopId",
+      "type": "object",
+      "properties": {
+        "kathaCustomerId": { "type": "string", "maxLength": 128 },
+        "shopId": { "type": "string", "maxLength": 128 },
+        "shopName": { "type": "string", "maxLength": 140 },
+        "normalizedPhone": { "type": "string", "maxLength": 16 },
+        "alternatePhone": { "type": "string", "maxLength": 16 },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "nickname": { "type": "string", "maxLength": 80 },
+        "address": { "type": "string", "maxLength": 300 },
+        "registeredCustomerId": { "type": "string", "maxLength": 128 },
+        "activeKathaRecordId": { "type": "string", "maxLength": 128 },
+        "totalRecordsCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["kathaCustomerId", "shopId", "normalizedPhone"]
+    },
+    "KathaOpenLock": {
+      "title": "KathaOpenLock",
+      "description": "Deterministic {shopId}_{kathaCustomerId} sentinel enforcing at most one OPEN Katha record per customer per shop",
+      "type": "object",
+      "properties": {
+        "lockId": { "type": "string", "maxLength": 128 },
+        "shopId": { "type": "string", "maxLength": 128 },
+        "kathaCustomerId": { "type": "string", "maxLength": 128 },
+        "recordId": { "type": "string", "maxLength": 128 },
+        "kathaNumber": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["lockId", "shopId", "kathaCustomerId", "recordId"]
+    },
+    "KathaRecord": {
+      "title": "KathaRecord",
+      "description": "In-store credit ledger book for a customer at a specific shop",
+      "type": "object",
+      "properties": {
+        "recordId": { "type": "string", "maxLength": 128 },
+        "kathaNumber": { "type": "string", "maxLength": 64 },
+        "shopId": { "type": "string", "maxLength": 128 },
+        "shopName": { "type": "string", "maxLength": 140 },
+        "shopLocation": { "type": "string", "maxLength": 300 },
+        "shopLogoUrl": { "type": "string", "maxLength": 150000 },
+        "kathaCustomerId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "nickname": { "type": "string", "maxLength": 80 },
+        "normalizedPhone": { "type": "string", "maxLength": 16 },
+        "alternatePhone": { "type": "string", "maxLength": 16 },
+        "address": { "type": "string", "maxLength": 300 },
+        "registeredCustomerId": { "type": "string", "maxLength": 128 },
+        "linkStatus": { "type": "string", "enum": ["linked_registered", "walkin", "claimed_verified"] },
+        "linkedAtMs": { "type": "number" },
+        "linkApprovedBy": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["open", "partial", "overdue", "settled", "closed"] },
+        "creditLimit": { "type": "number" },
+        "dueDate": { "type": "string", "maxLength": 20 },
+        "dueAtMs": { "type": "number" },
+        "totalCreditAmount": { "type": "number" },
+        "totalCreditPaise": { "type": "number" },
+        "totalPaidAmount": { "type": "number" },
+        "totalPaidPaise": { "type": "number" },
+        "cashPaidAmount": { "type": "number" },
+        "cashPaidPaise": { "type": "number" },
+        "onlineVerifiedAmount": { "type": "number" },
+        "onlineVerifiedPaise": { "type": "number" },
+        "remainingBalance": { "type": "number" },
+        "remainingBalancePaise": { "type": "number" },
+        "itemsCount": { "type": "number" },
+        "purchasesCount": { "type": "number" },
+        "paymentsCount": { "type": "number" },
+        "adjustmentsCount": { "type": "number" },
+        "totalAdjustmentAmount": { "type": "number" },
+        "totalAdjustmentPaise": { "type": "number" },
+        "firstPurchaseDateIst": { "type": "string", "maxLength": 20 },
+        "lastPurchaseDateIst": { "type": "string", "maxLength": 20 },
+        "lastPurchaseSummary": { "type": "string", "maxLength": 260 },
+        "lastPaymentDateIst": { "type": "string", "maxLength": 20 },
+        "closedBy": { "type": "string", "maxLength": 128 },
+        "closureNote": { "type": "string", "maxLength": 300 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "isSuspicious": { "type": "boolean" },
+        "suspiciousReason": { "type": "string", "maxLength": 400 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "closedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["recordId", "kathaNumber", "shopId", "kathaCustomerId", "normalizedPhone", "status", "totalCreditAmount", "totalCreditPaise", "totalPaidAmount", "totalPaidPaise", "remainingBalance", "remainingBalancePaise"]
+    },
+    "KathaPurchase": {
+      "title": "KathaPurchase",
+      "description": "Multi-item credit purchase entry on a Katha record with server-verified paise arithmetic",
+      "type": "object",
+      "properties": {
+        "purchaseId": { "type": "string", "maxLength": 128 },
+        "recordId": { "type": "string", "maxLength": 128 },
+        "kathaNumber": { "type": "string", "maxLength": 64 },
+        "shopId": { "type": "string", "maxLength": 128 },
+        "kathaCustomerId": { "type": "string", "maxLength": 128 },
+        "registeredCustomerId": { "type": "string", "maxLength": 128 },
+        "billReference": { "type": "string", "maxLength": 80 },
+        "billNote": { "type": "string", "maxLength": 400 },
+        "dateIst": { "type": "string", "maxLength": 20 },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "itemType": { "type": "string", "enum": ["product", "custom"] },
+              "productId": { "type": "string" },
+              "productName": { "type": "string" },
+              "productImageUrl": { "type": "string" },
+              "quantity": { "type": "number" },
+              "unit": { "type": "string" },
+              "unitPrice": { "type": "number" },
+              "lineTotal": { "type": "number" },
+              "lineTotalPaise": { "type": "number" }
+            }
+          }
+        },
+        "subtotalAmount": { "type": "number" },
+        "subtotalPaise": { "type": "number" },
+        "previousBalance": { "type": "number" },
+        "newBalance": { "type": "number" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["purchaseId", "recordId", "shopId", "kathaCustomerId", "dateIst", "items", "subtotalAmount", "subtotalPaise"]
+    },
+    "KathaPayment": {
+      "title": "KathaPayment",
+      "description": "Physical cash collection entry (plus historical read-only online entries) tied to a shop Katha ledger",
+      "type": "object",
+      "properties": {
+        "paymentId": { "type": "string", "maxLength": 128 },
+        "recordId": { "type": "string", "maxLength": 128 },
+        "kathaNumber": { "type": "string", "maxLength": 64 },
+        "shopId": { "type": "string", "maxLength": 128 },
+        "shopName": { "type": "string", "maxLength": 140 },
+        "kathaCustomerId": { "type": "string", "maxLength": 128 },
+        "registeredCustomerId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "normalizedPhone": { "type": "string", "maxLength": 16 },
+        "mode": { "type": "string", "enum": ["cash", "online_qr", "online_link", "online_manual"] },
+        "amount": { "type": "number" },
+        "amountPaise": { "type": "number" },
+        "balanceBefore": { "type": "number" },
+        "balanceAfter": { "type": "number" },
+        "dateIst": { "type": "string", "maxLength": 20 },
+        "verificationStatus": { "type": "string", "enum": ["verified", "pending_verification", "rejected"] },
+        "receiptNumber": { "type": "string", "maxLength": 80 },
+        "utrNumber": { "type": "string", "maxLength": 120 },
+        "screenshotHash": { "type": "string", "maxLength": 64 },
+        "screenshotPreview": { "type": "string", "maxLength": 150000 },
+        "ocrAmountMatchStatus": { "type": "string", "maxLength": 32 },
+        "paymentLinkId": { "type": "string", "maxLength": 128 },
+        "submittedByUid": { "type": "string", "maxLength": 128 },
+        "cashConfirmed": { "type": "boolean" },
+        "rejectionReason": { "type": "string", "maxLength": 300 },
+        "collectedBy": { "type": "string", "maxLength": 128 },
+        "verifiedBy": { "type": "string", "maxLength": 128 },
+        "notes": { "type": "string", "maxLength": 300 },
+        "isSuspicious": { "type": "boolean" },
+        "suspiciousReason": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "verifiedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["paymentId", "recordId", "shopId", "kathaCustomerId", "mode", "amount", "amountPaise", "dateIst", "verificationStatus"]
+    },
+    "KathaPaymentLink": {
+      "title": "KathaPaymentLink",
+      "description": "Signed, expiry-bounded Shop Direct UPI QR payment link metadata (never exposes full ledger or full PII)",
+      "type": "object",
+      "properties": {
+        "linkId": { "type": "string", "maxLength": 128 },
+        "shopId": { "type": "string", "maxLength": 128 },
+        "shopName": { "type": "string", "maxLength": 140 },
+        "recordId": { "type": "string", "maxLength": 128 },
+        "kathaNumber": { "type": "string", "maxLength": 64 },
+        "kathaCustomerId": { "type": "string", "maxLength": 128 },
+        "expectedAmount": { "type": "number" },
+        "expectedAmountPaise": { "type": "number" },
+        "last4PhoneHint": { "type": "string", "maxLength": 4 },
+        "payerMaskedHint": { "type": "string", "maxLength": 80 },
+        "tokenHash": { "type": "string", "maxLength": 64 },
+        "status": { "type": "string", "enum": ["active", "proof_submitted", "used", "expired", "revoked"] },
+        "expiresAtMs": { "type": "number" },
+        "submittedPaymentId": { "type": "string", "maxLength": 128 },
+        "submittedByUid": { "type": "string", "maxLength": 128 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["linkId", "shopId", "recordId", "kathaNumber", "kathaCustomerId", "expectedAmount", "expectedAmountPaise", "last4PhoneHint", "tokenHash", "status", "expiresAtMs"]
+    },
+    "KathaReceipt": {
+      "title": "KathaReceipt",
+      "description": "Immutable receipt and settlement closure certificate snapshots for Katha transactions",
+      "type": "object",
+      "properties": {
+        "receiptId": { "type": "string", "maxLength": 128 },
+        "receiptNumber": { "type": "string", "maxLength": 80 },
+        "receiptType": { "type": "string", "enum": ["cash_payment", "online_payment", "katha_closure"] },
+        "shopId": { "type": "string", "maxLength": 128 },
+        "shopName": { "type": "string", "maxLength": 140 },
+        "recordId": { "type": "string", "maxLength": 128 },
+        "kathaNumber": { "type": "string", "maxLength": 64 },
+        "paymentId": { "type": "string", "maxLength": 128 },
+        "kathaCustomerId": { "type": "string", "maxLength": 128 },
+        "registeredCustomerId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "amount": { "type": "number" },
+        "balanceBefore": { "type": "number" },
+        "balanceAfter": { "type": "number" },
+        "issuedAtIst": { "type": "string", "maxLength": 40 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["receiptId", "receiptNumber", "receiptType", "shopId", "recordId", "kathaNumber", "kathaCustomerId", "amount"]
+    },
+    "KathaWhatsappLog": {
+      "title": "KathaWhatsappLog",
+      "description": "Log of WhatsApp statement preview and official wa.me composer launch actions",
+      "type": "object",
+      "properties": {
+        "logId": { "type": "string", "maxLength": 128 },
+        "shopId": { "type": "string", "maxLength": 128 },
+        "recordId": { "type": "string", "maxLength": 128 },
+        "kathaNumber": { "type": "string", "maxLength": 64 },
+        "kathaCustomerId": { "type": "string", "maxLength": 128 },
+        "recipientPhoneMasked": { "type": "string", "maxLength": 24 },
+        "statementType": { "type": "string", "enum": ["summary", "reminder", "payment_link", "closure"] },
+        "balanceSnapshot": { "type": "number" },
+        "action": { "type": "string", "enum": ["previewed", "opened_whatsapp"] },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "dateIst": { "type": "string", "maxLength": 20 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["logId", "shopId", "recordId", "kathaCustomerId", "statementType", "action", "actorUid"]
+    },
+    "KathaAuditLog": {
+      "title": "KathaAuditLog",
+      "description": "100% immutable Digital Katha ledger & security audit log",
+      "type": "object",
+      "properties": {
+        "logId": { "type": "string", "maxLength": 128 },
+        "shopId": { "type": "string", "maxLength": 128 },
+        "recordId": { "type": "string", "maxLength": 128 },
+        "kathaNumber": { "type": "string", "maxLength": 64 },
+        "registeredCustomerId": { "type": "string", "maxLength": 128 },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "actorRole": { "type": "string", "maxLength": 40 },
+        "action": { "type": "string", "maxLength": 80 },
+        "summary": { "type": "string", "maxLength": 400 },
+        "amountDelta": { "type": "number" },
+        "metadata": { "type": "string", "maxLength": 1000 },
+        "dateIst": { "type": "string", "maxLength": 20 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["logId", "shopId", "actorUid", "actorRole", "action", "summary"]
+    },
+    "KathaAdjustment": {
+      "title": "KathaAdjustment",
+      "description": "Separate append-only item return or balance correction entry without mutating original purchase entries",
+      "type": "object",
+      "properties": {
+        "adjustmentId": { "type": "string", "maxLength": 128 },
+        "recordId": { "type": "string", "maxLength": 128 },
+        "kathaNumber": { "type": "string", "maxLength": 64 },
+        "shopId": { "type": "string", "maxLength": 128 },
+        "kathaCustomerId": { "type": "string", "maxLength": 128 },
+        "registeredCustomerId": { "type": "string", "maxLength": 128 },
+        "adjustmentType": { "type": "string", "enum": ["item_return", "correction_credit", "correction_debit"] },
+        "reason": { "type": "string", "maxLength": 400 },
+        "referencePurchaseId": { "type": "string", "maxLength": 128 },
+        "amount": { "type": "number" },
+        "amountPaise": { "type": "number" },
+        "previousBalance": { "type": "number" },
+        "newBalance": { "type": "number" },
+        "dateIst": { "type": "string", "maxLength": 20 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdByRole": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["adjustmentId", "recordId", "shopId", "kathaCustomerId", "adjustmentType", "reason", "amount", "amountPaise", "dateIst"]
+    },
+    "KathaClaimRequest": {
+      "title": "KathaClaimRequest",
+      "description": "OTP-verified walk-in Katha account claim requests requiring Shop Owner or Admin approval",
+      "type": "object",
+      "properties": {
+        "claimId": { "type": "string", "maxLength": 128 },
+        "shopId": { "type": "string", "maxLength": 128 },
+        "shopName": { "type": "string", "maxLength": 140 },
+        "recordId": { "type": "string", "maxLength": 128 },
+        "kathaNumber": { "type": "string", "maxLength": 64 },
+        "kathaCustomerId": { "type": "string", "maxLength": 128 },
+        "customerUid": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "customerEmailMasked": { "type": "string", "maxLength": 120 },
+        "verifiedPhone": { "type": "string", "maxLength": 16 },
+        "otpVerifiedProvider": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "enum": ["pending_shop_approval", "approved", "rejected"] },
+        "reviewedBy": { "type": "string", "maxLength": 128 },
+        "reviewedByRole": { "type": "string", "maxLength": 40 },
+        "decisionNote": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["claimId", "shopId", "recordId", "kathaCustomerId", "kathaNumber", "customerUid", "verifiedPhone", "status"]
+    }
+  },
+  "firestore": {
+    "users": {
+      "schema": "User",
+      "description": "Collection of users"
+    },
+    "shops": {
+      "schema": "Shop",
+      "description": "Collection of village shops"
+    },
+    "products": {
+      "schema": "Product",
+      "description": "Collection of available products"
+    },
+    "orders": {
+      "schema": "Order",
+      "description": "Collection of customer orders"
+    },
+    "payments": {
+      "schema": "Payment",
+      "description": "Collection of online and village payment transaction records"
+    },
+    "paymentClaims": {
+      "schema": "PaymentClaim",
+      "description": "Atomic uniqueness claims preventing duplicate UTR or screenshot hash reuse"
+    },
+    "paymentAlerts": {
+      "schema": "PaymentAlert",
+      "description": "Suspicious payment alerts and audit records scoped by shop and platform admin"
+    },
+    "notifications": {
+      "schema": "Notification",
+      "description": "Collection of user notifications"
+    },
+    "categories": {
+      "schema": "Category",
+      "description": "Product categories"
+    },
+    "reviews": {
+      "schema": "Review",
+      "description": "Collection of customer product reviews"
+    },
+    "referralCodes": {
+      "schema": "ReferralCode",
+      "description": "Non-PII lookup registry mapping customer referral codes to owner UIDs"
+    },
+    "referralPrograms": {
+      "schema": "ReferralProgram",
+      "description": "Per-shop referral reward program settings"
+    },
+    "referrals": {
+      "schema": "Referral",
+      "description": "Two-sided referral attribution records keyed by referred customer UID"
+    },
+    "wallets": {
+      "schema": "Wallet",
+      "description": "Customer Smart Wallet balance records"
+    },
+    "walletTransactions": {
+      "schema": "WalletTransaction",
+      "description": "Immutable customer wallet transaction ledger"
+    },
+    "auditLogs": {
+      "schema": "AuditLog",
+      "description": "Immutable security and financial audit trail"
+    },
+    "combos": {
+      "schema": "Combo",
+      "description": "Shop Owner-managed dynamic combo offers with percentage discounts"
+    },
+    "pushDevices": {
+      "schema": "PushDevice",
+      "description": "User and Shop Owner FCM push device registrations (strictly owner-scoped)"
+    },
+    "pushEvents": {
+      "schema": "PushEvent",
+      "description": "Server-generated FCM push delivery & idempotency logs"
+    },
+    "shopMembershipSettings": {
+      "schema": "ShopMembershipSetting",
+      "description": "Shop Owner controlled configuration for paid shop-specific memberships"
+    },
+    "membershipApplications": {
+      "schema": "MembershipApplication",
+      "description": "Per-shop customer membership applications and verification lifecycle"
+    },
+    "membershipPayments": {
+      "schema": "MembershipPayment",
+      "description": "Shop-isolated membership payment proof and receipt records"
+    },
+    "membershipCards": {
+      "schema": "MembershipCard",
+      "description": "Activated shop-specific paid digital membership cards"
+    },
+    "membershipDiscountSnapshots": {
+      "schema": "MembershipDiscountSnapshot",
+      "description": "Immutable per-order 2% membership discount audit records"
+    },
+    "membershipAuditLogs": {
+      "schema": "MembershipAuditLog",
+      "description": "Immutable audit log for membership actions and offline cash assignments"
+    },
+    "customerLookupKeys": {
+      "schema": "CustomerLookupKey",
+      "description": "Hash-keyed single-get customer lookup for offline cash assignment"
+    },
+    "kathaCustomers": {
+      "schema": "KathaCustomer",
+      "description": "Shop-scoped in-store credit customer directory"
+    },
+    "kathaOpenLocks": {
+      "schema": "KathaOpenLock",
+      "description": "Deterministic {shopId}_{kathaCustomerId} uniqueness sentinel enforcing max 1 OPEN Katha per customer per shop"
+    },
+    "kathaRecords": {
+      "schema": "KathaRecord",
+      "description": "Digital Katha customer credit ledger books scoped strictly by shopId"
+    },
+    "kathaPurchases": {
+      "schema": "KathaPurchase",
+      "description": "Multi-item credit purchase entries on Digital Katha records"
+    },
+    "kathaPayments": {
+      "schema": "KathaPayment",
+      "description": "Cash and verified online collection entries on Digital Katha records"
+    },
+    "kathaPaymentLinks": {
+      "schema": "KathaPaymentLink",
+      "description": "Signed expiry-bounded Shop Direct UPI QR payment links for Katha settlement"
+    },
+    "kathaReceipts": {
+      "schema": "KathaReceipt",
+      "description": "Immutable cash/online payment and Katha closure receipt snapshots"
+    },
+    "kathaWhatsappLogs": {
+      "schema": "KathaWhatsappLog",
+      "description": "Audit log of WhatsApp statement preview and wa.me composer launch actions"
+    },
+    "kathaAuditLogs": {
+      "schema": "KathaAuditLog",
+      "description": "100% immutable audit log for Digital Katha operations"
+    },
+    "kathaAdjustments": {
+      "schema": "KathaAdjustment",
+      "description": "Separate append-only item return and balance adjustment entries"
+    },
+    "kathaClaimRequests": {
+      "schema": "KathaClaimRequest",
+      "description": "OTP-verified walk-in Katha claim requests reviewed by Shop Owner or Admin"
+    },
+    "supportTickets": {
+      "schema": "SupportTicket",
+      "description": "Customer Support tickets with unique Ticket IDs, optional shopId/shopOwnerUid routing, optional server-verified orderSnapshot/paymentSnapshot context, status timeline, soft-hide flag, and strict customer/assigned-shop-owner/admin access"
+    },
+    "supportMessages": {
+      "schema": "SupportMessage",
+      "description": "Immutable chronological conversation messages for support tickets shared by customer, assigned shop owner, and admin"
+    },
+    "supportInternalNotes": {
+      "schema": "SupportInternalNote",
+      "description": "Admin-only private internal notes on support tickets (never readable by customers or shop owners)"
+    },
+    "supportActivityLogs": {
+      "schema": "SupportActivityLog",
+      "description": "Immutable audit log of support ticket creations, shop routing, replies, status/priority updates, hides, reopens, and ratings"
+    },
+    "supportFaqs": {
+      "schema": "SupportFaq",
+      "description": "Admin-managed FAQ & Help Center articles with helpfulness counters"
+    },
+    "supportTemplates": {
+      "schema": "SupportTemplate",
+      "description": "Admin-only saved reply templates for support responses"
+    },
+    "supportSettings": {
+      "schema": "SupportSettings",
+      "description": "Admin-configurable support settings such as response target text and reopen eligibility window"
+    }
+  }
+}

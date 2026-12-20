@@ -1,0 +1,11 @@
+{
+  "name": "VillageMart",
+  "description": "A comprehensive online grocery marketplace for village shops featuring role-based access control, QR-based payments, and intuitive order management.",
+  "requestFramePermissions": [
+    "camera"
+  ],
+  "majorCapabilities": [
+    "Firebase",
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -1,0 +1,976 @@
+import React, { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import {
+  collection,
+  query,
+  where,
+  onSnapshot,
+  limit,
+  doc,
+  updateDoc,
+  addDoc,
+  serverTimestamp,
+} from "firebase/firestore";
+import {
+  CreditCard,
+  Smartphone,
+  Landmark,
+  QrCode,
+  Banknote,
+  Clock,
+  CheckCircle2,
+  XCircle,
+  Search,
+  Download,
+  FileText,
+  ArrowUpRight,
+  Copy,
+  Check,
+  X,
+  ShieldCheck,
+  Wallet,
+} from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import { db, sendNotification } from "../lib/firebase";
+import { useAuth } from "../lib/AuthContext";
+import { useToast } from "../lib/ToastContext";
+import { cn } from "../lib/utils";
+import OnlinePaymentModal from "./OnlinePaymentModal";
+import {
+  CompletedPaymentDetails,
+  PaymentChannelType,
+  PaymentMethodType,
+  PaymentRecord,
+  PaymentStatusType,
+  downloadPaymentReceiptHtml,
+  exportPaymentsCsv,
+  formatPaymentMethodLabel,
+  formatTimestamp,
+} from "../lib/paymentUtils";
+
+interface PaymentHistoryProps {
+  scope?: "customer" | "shopkeeper" | "admin";
+}
+
+function getChannelIcon(channel?: string, method?: string) {
+  if (method === "online") {
+    if (channel === "card") return CreditCard;
+    if (channel === "netbanking") return Landmark;
+    return Smartphone;
+  }
+  if (method === "qr") return QrCode;
+  if (method === "later") return Clock;
+  return Banknote;
+}
+
+function getStatusDisplay(status: string) {
+  switch (status) {
+    case "verified":
+      return {
+        label: "Verified",
+        icon: ShieldCheck,
+        color: "text-emerald-700",
+      };
+    case "paid":
+      return {
+        label: "Paid",
+        icon: CheckCircle2,
+        color: "text-emerald-700",
+      };
+    case "failed":
+      return {
+        label: "Failed",
+        icon: XCircle,
+        color: "text-red-600",
+      };
+    case "refunded":
+      return {
+        label: "Refunded",
+        icon: ArrowUpRight,
+        color: "text-zinc-600",
+      };
+    default:
+      return {
+        label: "Pending",
+        icon: Clock,
+        color: "text-amber-700",
+      };
+  }
+}
+
+export default function PaymentHistory({ scope }: PaymentHistoryProps) {
+  const { user, profile, role } = useAuth();
+  const { showToast } = useToast();
+  const effectiveScope = scope || (role === "admin" ? "admin" : role === "shopkeeper" ? "shopkeeper" : "customer");
+
+  const [paymentDocs, setPaymentDocs] = useState<PaymentRecord[]>([]);
+  const [orderDocs, setOrderDocs] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const [statusFilter, setStatusFilter] = useState<"all" | "paid" | "verified" | "pending" | "failed">("all");
+  const [methodFilter, setMethodFilter] = useState<"all" | PaymentMethodType>("all");
+  const [search, setSearch] = useState("");
+  const [selectedReceipt, setSelectedReceipt] = useState<PaymentRecord | null>(null);
+  const [payNowTarget, setPayNowTarget] = useState<PaymentRecord | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [verifyingId, setVerifyingId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!user) return;
+
+    const paymentsQuery =
+      effectiveScope === "admin"
+        ? query(collection(db, "payments"), limit(150))
+        : effectiveScope === "shopkeeper"
+        ? query(collection(db, "payments"), where("shopId", "==", user.uid), limit(150))
+        : query(collection(db, "payments"), where("customerId", "==", user.uid), limit(150));
+
+    const ordersQuery =
+      effectiveScope === "admin"
+        ? query(collection(db, "orders"), limit(150))
+        : effectiveScope === "shopkeeper"
+        ? query(collection(db, "orders"), where("shopId", "==", user.uid), limit(150))
+        : query(collection(db, "orders"), where("customerId", "==", user.uid), limit(150));
+
+    let paymentsReady = false;
+    let ordersReady = false;
+    const checkDone = () => {
+      if (paymentsReady || ordersReady) setLoading(false);
+    };
+
+    const unsubPayments = onSnapshot(
+      paymentsQuery,
+      (snap) => {
+        setPaymentDocs(snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) })));
+        paymentsReady = true;
+        checkDone();
+      },
+      () => {
+        paymentsReady = true;
+        checkDone();
+      }
+    );
+
+    const unsubOrders = onSnapshot(
+      ordersQuery,
+      (snap) => {
+        setOrderDocs(snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) })));
+        ordersReady = true;
+        checkDone();
+      },
+      () => {
+        ordersReady = true;
+        checkDone();
+      }
+    );
+
+    return () => {
+      unsubPayments();
+      unsubOrders();
+    };
+  }, [user, effectiveScope]);
+
+  // Merge dedicated `payments` documents with any legacy `orders` that don't yet have a payment doc
+  const allRecords = useMemo<PaymentRecord[]>(() => {
+    const ordersById = new Map<string, any>();
+    orderDocs.forEach((o) => ordersById.set(o.id, o));
+
+    const seenOrderIds = new Set<string>();
+    const merged: PaymentRecord[] = paymentDocs.map((p) => {
+      seenOrderIds.add(p.orderId);
+      const linkedOrder = ordersById.get(p.orderId);
+      return {
+        ...p,
+        items: linkedOrder?.items || p.items,
+        address: linkedOrder?.address || p.address,
+      };
+    });
+
+    orderDocs.forEach((o) => {
+      if (seenOrderIds.has(o.id)) return;
+      const method: PaymentMethodType =
+        o.paymentMethod === "online" || o.paymentMethod === "qr" || o.paymentMethod === "later"
+          ? o.paymentMethod
+          : "cod";
+      const channel: PaymentChannelType =
+        (o.paymentChannel as PaymentChannelType) ||
+        (method === "online"
+          ? "upi"
+          : method === "qr"
+          ? "qr"
+          : method === "later"
+          ? "khata"
+          : "cash");
+      const status: PaymentStatusType =
+        o.paymentStatus === "paid" ||
+        o.paymentStatus === "verified" ||
+        o.paymentStatus === "failed" ||
+        o.paymentStatus === "refunded"
+          ? o.paymentStatus
+          : o.status === "delivered" && method === "cod"
+          ? "paid"
+          : "pending";
+
+      merged.push({
+        id: `ord-${o.id}`,
+        orderId: o.id,
+        customerId: o.customerId,
+        customerName: o.customerName || "Customer",
+        shopId: o.shopId,
+        shopName: o.shopName || "Village Shop",
+        amount: Number(o.totalAmount || 0),
+        currency: "INR",
+        method,
+        channel,
+        instrumentLabel: o.paymentLabel || (o.transactionId ? `UTR · ${o.transactionId}` : undefined),
+        transactionId: o.transactionId || "",
+        status,
+        itemsSummary: Array.isArray(o.items)
+          ? o.items.map((i: any) => `${i.quantity}× ${i.name}`).join(", ").slice(0, 260)
+          : "VillageMart Order",
+        createdAt: o.createdAt,
+        updatedAt: o.updatedAt,
+        isFromOrderFallback: true,
+        items: o.items,
+        address: o.address,
+      });
+    });
+
+    return merged.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+  }, [paymentDocs, orderDocs]);
+
+  // Financial KPIs
+  const metrics = useMemo(() => {
+    let settledAmount = 0;
+    let pendingAmount = 0;
+    let onlineCount = 0;
+    let qrCount = 0;
+    let pendingCount = 0;
+
+    allRecords.forEach((r) => {
+      if (r.status === "paid" || r.status === "verified") {
+        settledAmount += Number(r.amount || 0);
+      } else if (r.status === "pending") {
+        pendingAmount += Number(r.amount || 0);
+        pendingCount += 1;
+      }
+      if (r.method === "online") onlineCount += 1;
+      if (r.method === "qr") qrCount += 1;
+    });
+
+    const totalCount = allRecords.length;
+    const avgValue = totalCount > 0 ? Math.round((settledAmount + pendingAmount) / totalCount) : 0;
+    const digitalShare =
+      totalCount > 0 ? Math.round(((onlineCount + qrCount) / totalCount) * 100) : 0;
+
+    return {
+      settledAmount,
+      pendingAmount,
+      onlineCount,
+      qrCount,
+      pendingCount,
+      totalCount,
+      avgValue,
+      digitalShare,
+    };
+  }, [allRecords]);
+
+  const filteredRecords = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return allRecords.filter((r) => {
+      const matchesStatus =
+        statusFilter === "all" ||
+        (statusFilter === "paid" && (r.status === "paid" || r.status === "verified")) ||
+        r.status === statusFilter;
+      const matchesMethod = methodFilter === "all" || r.method === methodFilter;
+      const matchesSearch =
+        !q ||
+        (r.transactionId || "").toLowerCase().includes(q) ||
+        (r.orderId || "").toLowerCase().includes(q) ||
+        (r.shopName || "").toLowerCase().includes(q) ||
+        (r.customerName || "").toLowerCase().includes(q) ||
+        (r.instrumentLabel || "").toLowerCase().includes(q) ||
+        (r.itemsSummary || "").toLowerCase().includes(q);
+      return matchesStatus && matchesMethod && matchesSearch;
+    });
+  }, [allRecords, statusFilter, methodFilter, search]);
+
+  const handleCopyRef = (text: string) => {
+    navigator.clipboard?.writeText(text).catch(() => {});
+    setCopiedId(text);
+    showToast("Transaction ID copied");
+    setTimeout(() => setCopiedId(null), 1800);
+  };
+
+  const handleSettleOnline = async (payment: CompletedPaymentDetails) => {
+    if (!payNowTarget || !user) return;
+    try {
+      // Update linked order
+      await updateDoc(doc(db, "orders", payNowTarget.orderId), {
+        paymentMethod: "online",
+        paymentChannel: payment.channel,
+        paymentLabel: payment.instrumentLabel,
+        transactionId: payment.transactionId,
+        paymentStatus: "paid",
+        updatedAt: serverTimestamp(),
+      });
+
+      // Update existing payment doc or create one if this came from a legacy order
+      if (payNowTarget.isFromOrderFallback) {
+        await addDoc(collection(db, "payments"), {
+          orderId: payNowTarget.orderId,
+          customerId: user.uid,
+          customerName: profile?.name || user.email?.split("@")[0] || "Customer",
+          shopId: payNowTarget.shopId,
+          shopName: payNowTarget.shopName || "Village Shop",
+          amount: Number(payNowTarget.amount),
+          currency: "INR",
+          method: "online",
+          channel: payment.channel,
+          instrumentLabel: payment.instrumentLabel,
+          transactionId: payment.transactionId,
+          status: "paid",
+          itemsSummary: (payNowTarget.itemsSummary || "VillageMart Order").slice(0, 280),
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        await updateDoc(doc(db, "payments", payNowTarget.id), {
+          method: "online",
+          channel: payment.channel,
+          instrumentLabel: payment.instrumentLabel,
+          transactionId: payment.transactionId,
+          status: "paid",
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      await sendNotification({
+        userId: payNowTarget.shopId,
+        title: "Online Payment Received",
+        message: `${profile?.name || "Customer"} settled ₹${payNowTarget.amount} online (${payment.instrumentLabel} · Ref ${payment.transactionId}).`,
+        type: "payment",
+        orderId: payNowTarget.orderId,
+      });
+
+      await sendNotification({
+        userId: user.uid,
+        title: "Online Payment Confirmed",
+        message: `Paid ₹${payNowTarget.amount} to ${payNowTarget.shopName || "Village Shop"} for Order #${payNowTarget.orderId.slice(-6).toUpperCase()} (${payment.instrumentLabel} · Ref ${payment.transactionId}).`,
+        type: "payment",
+        orderId: payNowTarget.orderId,
+      });
+
+      setPayNowTarget(null);
+      showToast("Payment completed and receipt recorded!");
+    } catch {
+      showToast("Payment went through, but updating the record failed.", "error");
+      throw new Error("Could not save payment status.");
+    }
+  };
+
+  const handleVerifyPayment = async (record: PaymentRecord) => {
+    if (!user) return;
+    setVerifyingId(record.id);
+    try {
+      await updateDoc(doc(db, "orders", record.orderId), {
+        paymentStatus: "verified",
+        updatedAt: serverTimestamp(),
+      });
+      if (!record.isFromOrderFallback) {
+        await updateDoc(doc(db, "payments", record.id), {
+          status: "verified",
+          updatedAt: serverTimestamp(),
+        });
+      }
+      await sendNotification({
+        userId: record.customerId,
+        title: "Payment Verified",
+        message: `Your payment of ₹${record.amount} for order #${record.orderId.slice(-6)} has been verified by ${record.shopName || "the shop"}.`,
+        type: "payment",
+        orderId: record.orderId,
+      });
+      showToast("Payment marked as verified");
+    } catch {
+      showToast("Could not verify payment", "error");
+    } finally {
+      setVerifyingId(null);
+    }
+  };
+
+  const headingTitle =
+    effectiveScope === "admin"
+      ? "Platform Payment Ledger"
+      : effectiveScope === "shopkeeper"
+      ? "Shop Payments & Settlements"
+      : "Payment History";
+
+  const headingSubtitle =
+    effectiveScope === "admin"
+      ? "Audit online transactions, UPI settlements, and pending cash orders across VillageMart."
+      : effectiveScope === "shopkeeper"
+      ? "Track incoming customer payments, verify UPI transfers, and export settlement statements."
+      : "View all online payments, download official receipts, and settle any pending village dues.";
+
+  return (
+    <div className="space-y-8">
+      {/* Editorial Financial Hero Banner */}
+      <section className="rounded-3xl bg-zinc-900 text-white p-6 sm:p-8 lg:p-10 border border-zinc-800 relative overflow-hidden">
+        <div
+          aria-hidden="true"
+          className="absolute -right-24 -top-24 w-72 h-72 rounded-full bg-orange-500/15 blur-3xl pointer-events-none"
+        />
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+          <div className="space-y-3 max-w-2xl">
+            <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-amber-300/90">
+              <span>VillageMart Ledger</span>
+              <span aria-hidden="true">·</span>
+              <span>{metrics.totalCount} Total Transactions</span>
+              <span aria-hidden="true">·</span>
+              <span>{metrics.digitalShare}% Digital</span>
+            </div>
+            <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-white">
+              {headingTitle}
+            </h1>
+            <p className="text-sm text-zinc-300 leading-relaxed max-w-xl">
+              {headingSubtitle}
+            </p>
+          </div>
+
+          <div className="flex flex-col sm:flex-row lg:flex-col sm:items-end justify-between gap-4 shrink-0 border-t lg:border-t-0 border-zinc-800 pt-5 lg:pt-0">
+            <div className="lg:text-right">
+              <p className="text-xs text-zinc-400">
+                {effectiveScope === "customer" ? "Total Paid Volume" : "Settled Revenue"}
+              </p>
+              <p
+                className="text-3xl sm:text-4xl font-bold text-white tabular-nums mt-0.5"
+                style={{ fontFamily: "var(--font-display)" }}
+              >
+                ₹{metrics.settledAmount.toLocaleString("en-IN")}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                if (filteredRecords.length === 0) {
+                  showToast("No transactions to export", "info");
+                  return;
+                }
+                exportPaymentsCsv(filteredRecords);
+                showToast("Payment statement exported as CSV");
+              }}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white text-zinc-900 hover:bg-orange-500 hover:text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+            >
+              <Download size={15} />
+              Export CSV Statement
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* 4-Column Financial KPI Strip */}
+      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="bg-white p-5 rounded-2xl border border-zinc-200 flex items-start justify-between gap-3">
+          <div>
+            <p className="text-xs font-medium text-zinc-500">Settled Payments</p>
+            <p className="text-2xl font-bold text-zinc-900 mt-1 tabular-nums">
+              ₹{metrics.settledAmount.toLocaleString("en-IN")}
+            </p>
+            <p className="text-xs text-emerald-700 font-medium mt-1">Paid & verified</p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+            <CheckCircle2 size={19} />
+          </div>
+        </div>
+
+        <div className="bg-white p-5 rounded-2xl border border-zinc-200 flex items-start justify-between gap-3">
+          <div>
+            <p className="text-xs font-medium text-zinc-500">Pending Dues</p>
+            <p className="text-2xl font-bold text-zinc-900 mt-1 tabular-nums">
+              ₹{metrics.pendingAmount.toLocaleString("en-IN")}
+            </p>
+            <p className="text-xs text-zinc-500 mt-1 tabular-nums">
+              {metrics.pendingCount} {metrics.pendingCount === 1 ? "open balance" : "open balances"}
+            </p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center shrink-0">
+            <Clock size={19} />
+          </div>
+        </div>
+
+        <div className="bg-white p-5 rounded-2xl border border-zinc-200 flex items-start justify-between gap-3">
+          <div>
+            <p className="text-xs font-medium text-zinc-500">Online Payments</p>
+            <p className="text-2xl font-bold text-zinc-900 mt-1 tabular-nums">
+              {metrics.onlineCount}
+            </p>
+            <p className="text-xs text-zinc-500 mt-1 tabular-nums">
+              {metrics.qrCount} via Shop UPI QR
+            </p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-orange-50 text-orange-700 flex items-center justify-center shrink-0">
+            <CreditCard size={19} />
+          </div>
+        </div>
+
+        <div className="bg-white p-5 rounded-2xl border border-zinc-200 flex items-start justify-between gap-3">
+          <div>
+            <p className="text-xs font-medium text-zinc-500">Average Transaction</p>
+            <p className="text-2xl font-bold text-zinc-900 mt-1 tabular-nums">
+              ₹{metrics.avgValue.toLocaleString("en-IN")}
+            </p>
+            <p className="text-xs text-zinc-500 mt-1 tabular-nums">
+              Across {metrics.totalCount} orders
+            </p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-zinc-100 text-zinc-700 flex items-center justify-center shrink-0">
+            <Wallet size={19} />
+          </div>
+        </div>
+      </section>
+
+      {/* Filter & Search Toolbar */}
+      <section className="bg-white p-3.5 sm:p-4 rounded-[22px] border border-stone-200/90 shadow-[0_2px_12px_-6px_rgba(24,20,16,0.07)] flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
+        {/* Status Segmented Control — fits cleanly on all mobile widths */}
+        <div className="grid grid-cols-5 sm:flex sm:items-center gap-1 p-1 bg-stone-100 rounded-xl">
+          {([
+            { id: "all", label: "All" },
+            { id: "paid", label: "Paid" },
+            { id: "verified", label: "Verified" },
+            { id: "pending", label: "Pending" },
+            { id: "failed", label: "Failed" },
+          ] as const).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setStatusFilter(tab.id)}
+              className={cn(
+                "px-1.5 sm:px-3.5 py-2 rounded-lg text-[11px] sm:text-xs font-semibold transition-all whitespace-nowrap text-center",
+                statusFilter === tab.id
+                  ? "bg-[#151412] text-white shadow-xs"
+                  : "text-stone-600 hover:text-zinc-950"
+              )}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Search & Method Filter */}
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+          <div className="relative flex-1 sm:w-64">
+            <Search
+              size={15}
+              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400"
+            />
+            <input
+              type="text"
+              placeholder="Search transaction ID, order, shop..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full pl-9 pr-3.5 py-2.5 bg-stone-50 border border-stone-200 focus:bg-white focus:border-orange-500 rounded-xl text-xs outline-none transition-colors"
+            />
+          </div>
+
+          <select
+            value={methodFilter}
+            onChange={(e) => setMethodFilter(e.target.value as any)}
+            aria-label="Filter by payment method"
+            className="px-3.5 py-2.5 bg-stone-50 border border-stone-200 rounded-xl text-xs font-semibold text-stone-700 outline-none focus:border-orange-500 cursor-pointer"
+          >
+            <option value="all">All Methods</option>
+            <option value="online">Online Payment</option>
+            <option value="qr">Shop UPI QR</option>
+            <option value="cod">Cash on Delivery</option>
+            <option value="later">Pay Later</option>
+          </select>
+        </div>
+      </section>
+
+      {/* Luxury Payment Folio Cards */}
+      {loading ? (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 animate-pulse">
+          {[1, 2, 3, 4].map((row) => (
+            <div key={row} className="bg-white rounded-[26px] border border-stone-200/80 overflow-hidden">
+              <div className="h-20 bg-zinc-900/90" />
+              <div className="p-5 space-y-3">
+                <div className="h-12 bg-stone-100 rounded-xl" />
+                <div className="h-4 bg-stone-100 rounded w-2/3" />
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : filteredRecords.length === 0 ? (
+        <div className="bg-white rounded-[26px] border border-stone-200/90 p-12 sm:p-16 text-center space-y-4 shadow-[0_2px_14px_-6px_rgba(24,20,16,0.06)]">
+          <div className="w-14 h-14 rounded-2xl bg-stone-100 text-stone-400 flex items-center justify-center mx-auto">
+            <CreditCard size={24} />
+          </div>
+          <div className="space-y-1">
+            <h3 className="text-lg font-bold text-zinc-900">No payment records found</h3>
+            <p className="text-sm text-stone-500 max-w-sm mx-auto">
+              {allRecords.length === 0
+                ? "Completed online payments, UPI transfers, and order bills will automatically appear here."
+                : "No transactions match your current filter criteria."}
+            </p>
+          </div>
+          {allRecords.length === 0 && effectiveScope === "customer" ? (
+            <Link
+              to="/customer"
+              className="inline-block px-5 py-2.5 bg-[#151412] text-white rounded-2xl text-sm font-semibold hover:bg-orange-600 transition-colors"
+            >
+              Explore Village Market
+            </Link>
+          ) : allRecords.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => {
+                setStatusFilter("all");
+                setMethodFilter("all");
+                setSearch("");
+              }}
+              className="px-4 py-2 bg-[#151412] text-white rounded-xl text-xs font-semibold hover:bg-orange-600 transition-colors"
+            >
+              Clear Filters
+            </button>
+          ) : null}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          {filteredRecords.map((rec) => {
+            const MethodIcon = getChannelIcon(rec.channel, rec.method);
+            const statusInfo = getStatusDisplay(rec.status);
+            const StatusIcon = statusInfo.icon;
+            const displayRef = rec.transactionId || `ORD-${rec.orderId.slice(-6).toUpperCase()}`;
+            const shortOrderId = `#${rec.orderId.slice(-6).toUpperCase()}`;
+            const methodLabel = formatPaymentMethodLabel(rec.method, rec.channel);
+            const detailSubtext =
+              rec.instrumentLabel ||
+              (rec.method === "cod"
+                ? "Cash at doorstep"
+                : rec.method === "later"
+                ? "Village credit account"
+                : "Instant digital settlement");
+            const statusHint =
+              rec.status === "verified"
+                ? "Shop verified"
+                : rec.status === "paid"
+                ? "Settled online"
+                : rec.status === "failed"
+                ? "Retry payment"
+                : rec.status === "refunded"
+                ? "Amount returned"
+                : "Awaiting settlement";
+
+            return (
+              <article
+                key={rec.id}
+                className="bg-white rounded-[26px] border border-stone-200/90 shadow-[0_6px_28px_-14px_rgba(24,20,16,0.14)] hover:shadow-[0_18px_40px_-18px_rgba(24,20,16,0.18)] transition-all duration-300 overflow-hidden flex flex-col justify-between"
+              >
+                <div>
+                  {/* Dark Obsidian Header Band */}
+                  <div className="px-5 py-4 sm:px-6 sm:py-5 bg-[#151412] text-white flex items-center justify-between gap-4">
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      <div className="w-11 h-11 rounded-2xl bg-white/[0.08] text-amber-300 ring-1 ring-white/15 flex items-center justify-center shrink-0">
+                        <MethodIcon size={20} />
+                      </div>
+                      <div className="min-w-0">
+                        <h3
+                          className="font-bold text-base sm:text-lg text-white truncate leading-tight"
+                          style={{ fontFamily: "var(--font-display)" }}
+                        >
+                          {effectiveScope === "shopkeeper"
+                            ? rec.customerName || "Customer"
+                            : rec.shopName || "Village Shop"}
+                        </h3>
+                        <p className="text-[11px] sm:text-xs text-zinc-400 mt-1 tabular-nums truncate">
+                          {formatTimestamp(rec.createdAt)}
+                          {effectiveScope === "admin" && rec.customerName
+                            ? ` · ${rec.customerName}`
+                            : ""}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="text-right shrink-0">
+                      <p className="text-[10px] font-medium text-zinc-400 leading-none">
+                        Amount
+                      </p>
+                      <p
+                        className="text-2xl sm:text-[1.7rem] font-bold text-amber-300 tabular-nums leading-tight mt-1"
+                        style={{ fontFamily: "var(--font-display)" }}
+                      >
+                        ₹{Number(rec.amount).toLocaleString("en-IN")}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Highlighted 3-Column Financial Details Strip */}
+                  <div className="grid grid-cols-3 divide-x divide-stone-200/80 bg-stone-50/90 border-b border-stone-200/80">
+                    {/* Transaction ID + Copy */}
+                    <div className="px-3.5 py-3 sm:px-4 sm:py-3.5 min-w-0">
+                      <p className="text-[10px] sm:text-[11px] font-medium text-stone-500 leading-none">
+                        Transaction ID
+                      </p>
+                      <div className="flex items-center gap-1 mt-1.5 min-w-0">
+                        <span className="font-mono font-bold text-[11px] sm:text-xs text-zinc-950 tracking-tight truncate">
+                          {displayRef}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleCopyRef(displayRef)}
+                          className="p-0.5 text-stone-400 hover:text-orange-600 transition-colors shrink-0"
+                          aria-label="Copy transaction ID"
+                          title="Copy Transaction ID"
+                        >
+                          {copiedId === displayRef ? (
+                            <Check size={12} className="text-emerald-600" />
+                          ) : (
+                            <Copy size={12} />
+                          )}
+                        </button>
+                      </div>
+                      <p className="text-[10px] sm:text-[11px] font-mono text-stone-500 mt-0.5 truncate">
+                        Order {shortOrderId}
+                      </p>
+                    </div>
+
+                    {/* Payment Status */}
+                    <div className="px-3.5 py-3 sm:px-4 sm:py-3.5 min-w-0">
+                      <p className="text-[10px] sm:text-[11px] font-medium text-stone-500 leading-none">
+                        Status
+                      </p>
+                      <p
+                        className={cn(
+                          "inline-flex items-center gap-1 text-xs sm:text-sm font-bold mt-1.5 max-w-full",
+                          statusInfo.color
+                        )}
+                      >
+                        <StatusIcon size={13} className="shrink-0" />
+                        <span className="truncate">{statusInfo.label}</span>
+                      </p>
+                      <p className="text-[10px] sm:text-[11px] text-stone-500 mt-0.5 truncate">
+                        {statusHint}
+                      </p>
+                    </div>
+
+                    {/* Payment Method & Details */}
+                    <div className="px-3.5 py-3 sm:px-4 sm:py-3.5 min-w-0">
+                      <p className="text-[10px] sm:text-[11px] font-medium text-stone-500 leading-none">
+                        Payment Details
+                      </p>
+                      <p className="text-xs sm:text-sm font-bold text-zinc-950 mt-1.5 truncate">
+                        {methodLabel}
+                      </p>
+                      <p className="text-[10px] sm:text-[11px] text-stone-500 mt-0.5 truncate">
+                        {detailSubtext}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Items Summary + Tactile Action Bar */}
+                <div className="px-5 py-4 sm:px-6 space-y-4">
+                  <div className="flex items-start justify-between gap-3 text-xs">
+                    <div className="min-w-0">
+                      <span className="font-semibold text-zinc-900">Items: </span>
+                      <span className="text-stone-600 capitalize">
+                        {rec.itemsSummary || "VillageMart Grocery Basket"}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 pt-3.5 border-t border-stone-100">
+                    {effectiveScope === "customer" &&
+                      (rec.status === "pending" || rec.status === "failed") && (
+                        <button
+                          type="button"
+                          onClick={() => setPayNowTarget(rec)}
+                          className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-[#151412] text-white rounded-xl text-xs font-semibold hover:bg-orange-600 shadow-xs transition-colors whitespace-nowrap"
+                        >
+                          <CreditCard size={14} />
+                          Pay Online Now
+                        </button>
+                      )}
+
+                    {effectiveScope === "shopkeeper" && rec.status === "paid" && (
+                      <button
+                        type="button"
+                        disabled={verifyingId === rec.id}
+                        onClick={() => handleVerifyPayment(rec)}
+                        className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-emerald-700 text-white rounded-xl text-xs font-semibold hover:bg-emerald-800 transition-colors whitespace-nowrap disabled:opacity-50"
+                      >
+                        <ShieldCheck size={14} />
+                        {verifyingId === rec.id ? "Verifying..." : "Verify Payment"}
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => setSelectedReceipt(rec)}
+                      className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2.5 border border-stone-200 text-stone-700 hover:border-zinc-950 hover:text-zinc-950 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap"
+                    >
+                      <FileText size={14} />
+                      View Receipt
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        downloadPaymentReceiptHtml(rec);
+                        showToast("Receipt downloaded");
+                      }}
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 border border-stone-200 text-stone-600 hover:border-zinc-950 hover:text-zinc-950 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap"
+                      aria-label="Download receipt"
+                      title="Download Receipt"
+                    >
+                      <Download size={14} />
+                      <span className="hidden sm:inline">Download</span>
+                    </button>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Digital Payment Receipt Modal */}
+      <AnimatePresence>
+        {selectedReceipt && (
+          <div
+            className="fixed inset-0 bg-zinc-950/55 backdrop-blur-xs z-[125] flex items-center justify-center p-4 overflow-y-auto"
+            onClick={() => setSelectedReceipt(null)}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.97 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.97 }}
+              transition={{ duration: 0.16 }}
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white rounded-3xl border border-zinc-200 max-w-lg w-full overflow-hidden shadow-2xl"
+            >
+              <div className="bg-zinc-900 text-white px-6 py-5 flex items-start justify-between gap-4">
+                <div>
+                  <p className="text-xs text-zinc-400">Official Payment Receipt</p>
+                  <p
+                    className="text-3xl font-bold tabular-nums mt-1"
+                    style={{ fontFamily: "var(--font-display)" }}
+                  >
+                    ₹{Number(selectedReceipt.amount).toLocaleString("en-IN")}
+                  </p>
+                  <p className="text-xs text-zinc-300 mt-1">
+                    {formatTimestamp(selectedReceipt.createdAt)}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedReceipt(null)}
+                  className="p-2 rounded-xl text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors"
+                  aria-label="Close receipt"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              <div className="p-6 space-y-5">
+                <div className="grid grid-cols-2 gap-4 text-xs">
+                  <div>
+                    <p className="text-zinc-500">Transaction Reference</p>
+                    <p className="font-mono font-semibold text-zinc-900 mt-0.5 break-all">
+                      {selectedReceipt.transactionId || `ORD-${selectedReceipt.orderId.slice(-6).toUpperCase()}`}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-zinc-500">Order Reference</p>
+                    <p className="font-mono font-semibold text-zinc-900 mt-0.5">
+                      #{selectedReceipt.orderId.slice(-6).toUpperCase()}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-zinc-500">Merchant</p>
+                    <p className="font-semibold text-zinc-900 mt-0.5">
+                      {selectedReceipt.shopName || "Village Shop"}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-zinc-500">Status</p>
+                    <p className="font-semibold text-zinc-900 capitalize mt-0.5">
+                      {selectedReceipt.status}
+                    </p>
+                  </div>
+                  <div className="col-span-2">
+                    <p className="text-zinc-500">Payment Method</p>
+                    <p className="font-semibold text-zinc-900 mt-0.5">
+                      {formatPaymentMethodLabel(selectedReceipt.method, selectedReceipt.channel)}
+                      {selectedReceipt.instrumentLabel ? ` · ${selectedReceipt.instrumentLabel}` : ""}
+                    </p>
+                  </div>
+                </div>
+
+                {selectedReceipt.items && selectedReceipt.items.length > 0 && (
+                  <div className="border-t border-zinc-100 pt-4 space-y-2">
+                    <p className="text-xs font-semibold text-zinc-500">Items Paid For</p>
+                    <div className="divide-y divide-zinc-100">
+                      {selectedReceipt.items.map((item, idx) => (
+                        <div key={idx} className="py-2 flex items-center justify-between text-sm">
+                          <span className="text-zinc-700">
+                            {item.quantity}× {item.name}
+                          </span>
+                          <span className="font-semibold text-zinc-900 tabular-nums">
+                            ₹{Number(item.price) * Number(item.quantity)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="pt-4 border-t border-zinc-200 flex flex-col sm:flex-row gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      downloadPaymentReceiptHtml(selectedReceipt);
+                      showToast("Receipt downloaded");
+                    }}
+                    className="flex-1 py-3 px-4 bg-zinc-900 text-white rounded-xl text-xs font-semibold hover:bg-orange-600 transition-colors inline-flex items-center justify-center gap-2"
+                  >
+                    <Download size={15} />
+                    Download Receipt
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleCopyRef(
+                        selectedReceipt.transactionId ||
+                          `ORD-${selectedReceipt.orderId.slice(-6).toUpperCase()}`
+                      )
+                    }
+                    className="py-3 px-4 border border-zinc-200 text-zinc-700 hover:border-zinc-900 rounded-xl text-xs font-semibold transition-colors inline-flex items-center justify-center gap-2"
+                  >
+                    <Copy size={14} />
+                    Copy Ref
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Pay Pending Balance Online Modal */}
+      <AnimatePresence>
+        {payNowTarget && (
+          <OnlinePaymentModal
+            amount={Number(payNowTarget.amount)}
+            merchantLabel={payNowTarget.shopName || "Village Shop"}
+            orderSummary={`Settling Order #${payNowTarget.orderId.slice(-6).toUpperCase()}`}
+            customerName={profile?.name || user?.displayName || ""}
+            customerEmail={profile?.email || user?.email || ""}
+            onClose={() => setPayNowTarget(null)}
+            onSuccess={handleSettleOnline}
+          />
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}

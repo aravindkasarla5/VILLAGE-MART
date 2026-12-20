@@ -1,0 +1,291 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Represents a user in the system (Customer, Shopkeeper, or Admin)",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 200 },
+        "role": { "type": "string", "enum": ["customer", "shopkeeper", "admin"] },
+        "name": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 24 },
+        "photoUrl": { "type": "string", "maxLength": 150000 },
+        "isBlocked": { "type": "boolean" },
+        "addresses": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "wishlist": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role", "name"]
+    },
+    "Shop": {
+      "title": "Shop",
+      "description": "Represents a village shop",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 600 },
+        "address": { "type": "string", "maxLength": 300 },
+        "phone": { "type": "string", "maxLength": 24 },
+        "category": { "type": "string", "maxLength": 80 },
+        "logoUrl": { "type": "string", "maxLength": 150000 },
+        "upiQrUrl": { "type": "string", "maxLength": 150000 },
+        "upiId": { "type": "string", "maxLength": 120 },
+        "isApproved": { "type": "boolean" },
+        "isOpen": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "name", "isApproved"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "A grocery product sold by a shop",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string", "maxLength": 128 },
+        "shopId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 140 },
+        "description": { "type": "string", "maxLength": 800 },
+        "price": { "type": "number" },
+        "unit": { "type": "string", "maxLength": 40 },
+        "category": { "type": "string", "maxLength": 80 },
+        "inventoryCount": { "type": "number" },
+        "imageUrl": { "type": "string", "maxLength": 150000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["shopId", "name", "price"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "A customer's grocery order with optional smart QR payment proof verification metadata",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "maxLength": 128 },
+        "shopId": { "type": "string", "maxLength": 128 },
+        "shopName": { "type": "string", "maxLength": 140 },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "customerPhone": { "type": "string", "maxLength": 24 },
+        "address": { "type": "string", "maxLength": 400 },
+        "note": { "type": "string", "maxLength": 400 },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "productId": { "type": "string" },
+              "name": { "type": "string" },
+              "price": { "type": "number" },
+              "quantity": { "type": "number" },
+              "imageUrl": { "type": "string" }
+            }
+          }
+        },
+        "totalAmount": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "accepted", "rejected", "shipped", "delivered", "cancelled"] },
+        "paymentStatus": { "type": "string", "enum": ["pending", "paid", "verified", "failed", "refunded"] },
+        "paymentMethod": { "type": "string", "enum": ["cod", "qr", "later", "online"] },
+        "paymentChannel": { "type": "string", "maxLength": 40 },
+        "paymentLabel": { "type": "string", "maxLength": 120 },
+        "paymentScreenshotUrl": { "type": "string", "maxLength": 150000 },
+        "screenshotHash": { "type": "string", "maxLength": 64 },
+        "transactionId": { "type": "string", "maxLength": 120 },
+        "extractedUtr": { "type": "string", "maxLength": 120 },
+        "extractedAmount": { "type": "number" },
+        "amountMatchStatus": { "type": "string", "enum": ["matched", "mismatch", "unreadable", "not_applicable"] },
+        "ocrPaymentApp": { "type": "string", "maxLength": 80 },
+        "ocrTransactionDate": { "type": "string", "maxLength": 80 },
+        "ocrStatus": { "type": "string", "maxLength": 40 },
+        "paymentVerificationStage": { "type": "string", "enum": ["awaiting_proof", "proof_uploaded", "pending_verification", "verified", "rejected"] },
+        "paymentRejectionReason": { "type": "string", "maxLength": 300 },
+        "isSuspicious": { "type": "boolean" },
+        "suspiciousReason": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["shopId", "customerId", "items", "totalAmount"]
+    },
+    "Payment": {
+      "title": "Payment",
+      "description": "A payment transaction record linked to a VillageMart order",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "maxLength": 128 },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "shopId": { "type": "string", "maxLength": 128 },
+        "shopName": { "type": "string", "maxLength": 140 },
+        "amount": { "type": "number" },
+        "currency": { "type": "string", "maxLength": 10 },
+        "method": { "type": "string", "enum": ["online", "qr", "cod", "later"] },
+        "channel": { "type": "string", "enum": ["upi", "card", "netbanking", "qr", "cash", "khata"] },
+        "instrumentLabel": { "type": "string", "maxLength": 120 },
+        "transactionId": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["pending", "paid", "verified", "failed", "refunded"] },
+        "paymentScreenshotUrl": { "type": "string", "maxLength": 150000 },
+        "screenshotHash": { "type": "string", "maxLength": 64 },
+        "extractedUtr": { "type": "string", "maxLength": 120 },
+        "extractedAmount": { "type": "number" },
+        "amountMatchStatus": { "type": "string", "maxLength": 30 },
+        "ocrPaymentApp": { "type": "string", "maxLength": 80 },
+        "paymentVerificationStage": { "type": "string", "maxLength": 40 },
+        "paymentRejectionReason": { "type": "string", "maxLength": 300 },
+        "isSuspicious": { "type": "boolean" },
+        "suspiciousReason": { "type": "string", "maxLength": 400 },
+        "itemsSummary": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderId", "customerId", "shopId", "amount", "method", "channel", "status"]
+    },
+    "PaymentClaim": {
+      "title": "PaymentClaim",
+      "description": "Atomic uniqueness registry for UTR references and screenshot SHA-256 hashes preventing duplicate proof reuse",
+      "type": "object",
+      "properties": {
+        "claimType": { "type": "string", "enum": ["utr", "screenshot_hash"] },
+        "value": { "type": "string", "maxLength": 120 },
+        "orderId": { "type": "string", "maxLength": 128 },
+        "shopId": { "type": "string", "maxLength": 128 },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "amount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["claimType", "value", "orderId", "shopId", "customerId"]
+    },
+    "PaymentAlert": {
+      "title": "PaymentAlert",
+      "description": "Suspicious payment detection alerts and security audit logs visible to Admins and the owning Shopkeeper",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "maxLength": 128 },
+        "shopId": { "type": "string", "maxLength": 128 },
+        "shopName": { "type": "string", "maxLength": 140 },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "customerEmail": { "type": "string", "maxLength": 200 },
+        "orderAmount": { "type": "number" },
+        "extractedAmount": { "type": "number" },
+        "extractedUtr": { "type": "string", "maxLength": 120 },
+        "screenshotHash": { "type": "string", "maxLength": 64 },
+        "paymentScreenshotUrl": { "type": "string", "maxLength": 150000 },
+        "alertType": {
+          "type": "string",
+          "enum": [
+            "amount_mismatch",
+            "duplicate_utr",
+            "reused_screenshot",
+            "failed_transaction",
+            "invalid_screenshot",
+            "unreadable_screenshot",
+            "utr_inconsistency",
+            "repeated_failures",
+            "shop_qr_mismatch",
+            "order_mismatch",
+            "manual_review"
+          ]
+        },
+        "severity": { "type": "string", "enum": ["low", "medium", "high", "critical"] },
+        "reason": { "type": "string", "maxLength": 500 },
+        "paymentStatus": { "type": "string", "maxLength": 40 },
+        "resolved": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["shopId", "customerId", "orderAmount", "alertType", "severity", "reason"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "A system notification for a user",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 120 },
+        "message": { "type": "string", "maxLength": 500 },
+        "type": { "type": "string", "maxLength": 40 },
+        "orderId": { "type": "string", "maxLength": 128 },
+        "isRead": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "message"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Product categories",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 300 },
+        "imageUrl": { "type": "string", "maxLength": 2000 }
+      },
+      "required": ["name"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Customer rating and review for a product or shop",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string", "maxLength": 128 },
+        "shopId": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "userName": { "type": "string", "maxLength": 120 },
+        "rating": { "type": "number" },
+        "comment": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["productId", "shopId", "userId", "rating"]
+    }
+  },
+  "firestore": {
+    "users": {
+      "schema": "User",
+      "description": "Collection of users"
+    },
+    "shops": {
+      "schema": "Shop",
+      "description": "Collection of village shops"
+    },
+    "products": {
+      "schema": "Product",
+      "description": "Collection of available products"
+    },
+    "orders": {
+      "schema": "Order",
+      "description": "Collection of customer orders"
+    },
+    "payments": {
+      "schema": "Payment",
+      "description": "Collection of online and village payment transaction records"
+    },
+    "paymentClaims": {
+      "schema": "PaymentClaim",
+      "description": "Atomic uniqueness claims preventing duplicate UTR or screenshot hash reuse"
+    },
+    "paymentAlerts": {
+      "schema": "PaymentAlert",
+      "description": "Suspicious payment alerts and audit records scoped by shop and platform admin"
+    },
+    "notifications": {
+      "schema": "Notification",
+      "description": "Collection of user notifications"
+    },
+    "categories": {
+      "schema": "Category",
+      "description": "Product categories"
+    },
+    "reviews": {
+      "schema": "Review",
+      "description": "Collection of customer product reviews"
+    }
+  }
+}
