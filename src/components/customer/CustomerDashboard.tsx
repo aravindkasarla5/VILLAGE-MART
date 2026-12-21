@@ -3806,7 +3806,9 @@ function Checkout() {
           comboSnapshots: serverComboSnapshots,
           membershipOriginalTotal: shopMembershipOriginal,
           membershipDiscountAmount: shopMembershipDiscount,
-          membershipDiscountPercent: shopMembershipDiscount > 0 ? FIXED_MEMBERSHIP_DISCOUNT_PERCENT : 0,
+          ...(shopMembershipDiscount > 0
+            ? { membershipDiscountPercent: FIXED_MEMBERSHIP_DISCOUNT_PERCENT }
+            : {}),
           membershipCardId: shopMembershipCardId,
           membershipNumber: shopMembershipNumber,
           walletAmountUsed: shopWalletUsed,

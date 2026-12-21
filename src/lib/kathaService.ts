@@ -476,7 +476,15 @@ export async function createKathaRecordTransaction(params: {
   billReference?: string;
   billNote?: string;
 }): Promise<{ recordId: string; kathaNumber: string; kathaCustomerId: string }> {
-  const prep = await postKathaApi<any>("/api/katha/shopkeeper/create-record", params);
+  const authUid = auth.currentUser?.uid;
+  if (!authUid) {
+    throw new Error("Please sign in to create a Katha record.");
+  }
+  const effectiveActorUid = authUid;
+  const prep = await postKathaApi<any>("/api/katha/shopkeeper/create-record", {
+    ...params,
+    actorUid: effectiveActorUid,
+  });
 
   const custRef = doc(db, "kathaCustomers", prep.kathaCustomerId);
   const lockRef = doc(db, "kathaOpenLocks", prep.lockId);
@@ -484,143 +492,184 @@ export async function createKathaRecordTransaction(params: {
   const logId = `klog_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
   const logRef = doc(db, "kathaAuditLogs", logId);
 
-  await runTransaction(db, async (tx) => {
-    const [existingLock, existingCust] = await Promise.all([tx.get(lockRef), tx.get(custRef)]);
-    if (existingLock.exists()) {
-      throw new Error(
-        `This customer already holds an OPEN Katha (${
-          existingLock.data()?.kathaNumber || existingLock.data()?.recordId
-        }) in your shop.`
-      );
-    }
+  try {
+    await runTransaction(db, async (tx) => {
+      const [existingLock, existingCust] = await Promise.all([tx.get(lockRef), tx.get(custRef)]);
+      if (existingLock.exists()) {
+        throw new Error(
+          `This customer already holds an OPEN Katha (${
+            existingLock.data()?.kathaNumber || existingLock.data()?.recordId
+          }) in your shop.`
+        );
+      }
 
-    const prevCount = existingCust.exists() ? Number(existingCust.data()?.totalRecordsCount || 0) : 0;
+      const prevCount = existingCust.exists() ? Number(existingCust.data()?.totalRecordsCount || 0) : 0;
 
-    if (existingCust.exists()) {
-      tx.update(custRef, {
-        alternatePhone: prep.alternatePhone || "",
-        customerName: prep.customerName || "",
-        nickname: prep.nickname || "",
-        address: prep.address || "",
-        registeredCustomerId: prep.registeredCustomerId || "",
-        activeKathaRecordId: prep.recordId,
-        totalRecordsCount: prevCount + 1,
-        updatedAt: serverTimestamp(),
-      });
-    } else {
-      tx.set(custRef, {
-        kathaCustomerId: prep.kathaCustomerId,
+      if (existingCust.exists()) {
+        tx.update(custRef, {
+          alternatePhone: prep.alternatePhone || "",
+          customerName: prep.customerName || "",
+          nickname: prep.nickname || "",
+          address: prep.address || "",
+          registeredCustomerId: prep.registeredCustomerId || "",
+          activeKathaRecordId: prep.recordId,
+          totalRecordsCount: prevCount + 1,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        tx.set(custRef, {
+          kathaCustomerId: prep.kathaCustomerId,
+          shopId: prep.shopId,
+          shopName: prep.shopName,
+          normalizedPhone: prep.normalizedPhone,
+          alternatePhone: prep.alternatePhone || "",
+          customerName: prep.customerName || "",
+          nickname: prep.nickname || "",
+          address: prep.address || "",
+          registeredCustomerId: prep.registeredCustomerId || "",
+          activeKathaRecordId: prep.recordId,
+          totalRecordsCount: prevCount + 1,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      tx.set(lockRef, {
+        lockId: prep.lockId,
         shopId: prep.shopId,
-        shopName: prep.shopName,
-        normalizedPhone: prep.normalizedPhone,
-        alternatePhone: prep.alternatePhone || "",
-        customerName: prep.customerName || "",
-        nickname: prep.nickname || "",
-        address: prep.address || "",
-        registeredCustomerId: prep.registeredCustomerId || "",
-        activeKathaRecordId: prep.recordId,
-        totalRecordsCount: prevCount + 1,
+        kathaCustomerId: prep.kathaCustomerId,
+        recordId: prep.recordId,
+        kathaNumber: prep.kathaNumber,
         createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
       });
-    }
 
-    tx.set(lockRef, {
-      lockId: prep.lockId,
-      shopId: prep.shopId,
-      kathaCustomerId: prep.kathaCustomerId,
-      recordId: prep.recordId,
-      kathaNumber: prep.kathaNumber,
-      createdAt: serverTimestamp(),
-    });
-
-    tx.set(recordRef, {
-      recordId: prep.recordId,
-      kathaNumber: prep.kathaNumber,
-      shopId: prep.shopId,
-      shopName: prep.shopName,
-      shopLocation: prep.shopLocation || "",
-      shopLogoUrl: prep.shopLogoUrl || "",
-      kathaCustomerId: prep.kathaCustomerId,
-      customerName: prep.customerName || "",
-      nickname: prep.nickname || "",
-      normalizedPhone: prep.normalizedPhone,
-      alternatePhone: prep.alternatePhone || "",
-      address: prep.address || "",
-      registeredCustomerId: prep.registeredCustomerId || "",
-      linkStatus: prep.linkStatus || (prep.registeredCustomerId ? "linked_registered" : "walkin"),
-      linkedAtMs: prep.linkedAtMs ?? null,
-      status: prep.status,
-      creditLimit: prep.creditLimit ?? null,
-      dueDate: prep.dueDate || "",
-      dueAtMs: prep.dueAtMs ?? null,
-      totalCreditAmount: prep.totalCreditAmount,
-      totalCreditPaise: prep.totalCreditPaise,
-      totalPaidAmount: 0,
-      totalPaidPaise: 0,
-      cashPaidAmount: 0,
-      cashPaidPaise: 0,
-      onlineVerifiedAmount: 0,
-      onlineVerifiedPaise: 0,
-      remainingBalance: prep.remainingBalance,
-      remainingBalancePaise: prep.remainingBalancePaise,
-      itemsCount: prep.initialPurchase ? prep.initialPurchase.items.length : 0,
-      purchasesCount: prep.initialPurchase ? 1 : 0,
-      paymentsCount: 0,
-      adjustmentsCount: 0,
-      totalAdjustmentAmount: 0,
-      totalAdjustmentPaise: 0,
-      firstPurchaseDateIst: prep.initialPurchase ? prep.initialPurchase.dateIst : "",
-      lastPurchaseDateIst: prep.initialPurchase ? prep.initialPurchase.dateIst : "",
-      lastPurchaseSummary: prep.initialPurchase ? prep.initialPurchase.summary : "",
-      lastPaymentDateIst: "",
-      notes: prep.notes || "",
-      isSuspicious: false,
-      createdBy: params.actorUid,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-
-    if (prep.initialPurchase) {
-      const purRef = doc(db, "kathaPurchases", prep.initialPurchase.purchaseId);
-      tx.set(purRef, {
-        purchaseId: prep.initialPurchase.purchaseId,
+      tx.set(recordRef, {
         recordId: prep.recordId,
         kathaNumber: prep.kathaNumber,
         shopId: prep.shopId,
+        shopName: prep.shopName,
+        shopLocation: prep.shopLocation || "",
+        shopLogoUrl: prep.shopLogoUrl || "",
         kathaCustomerId: prep.kathaCustomerId,
+        customerName: prep.customerName || "",
+        nickname: prep.nickname || "",
+        normalizedPhone: prep.normalizedPhone,
+        alternatePhone: prep.alternatePhone || "",
+        address: prep.address || "",
         registeredCustomerId: prep.registeredCustomerId || "",
-        billReference: prep.initialPurchase.billReference || "",
-        billNote: prep.initialPurchase.billNote || "",
-        dateIst: prep.initialPurchase.dateIst,
-        items: prep.initialPurchase.items,
-        subtotalAmount: prep.initialPurchase.subtotalAmount,
-        subtotalPaise: prep.initialPurchase.subtotalPaise,
-        previousBalance: 0,
-        newBalance: prep.initialPurchase.subtotalAmount,
-        createdBy: params.actorUid,
+        linkStatus: prep.linkStatus || (prep.registeredCustomerId ? "linked_registered" : "walkin"),
+        ...(prep.linkedAtMs != null ? { linkedAtMs: prep.linkedAtMs } : {}),
+        status: prep.status,
+        ...(prep.creditLimit != null ? { creditLimit: prep.creditLimit } : {}),
+        dueDate: prep.dueDate || "",
+        ...(prep.dueAtMs != null ? { dueAtMs: prep.dueAtMs } : {}),
+        totalCreditAmount: prep.totalCreditAmount,
+        totalCreditPaise: prep.totalCreditPaise,
+        totalPaidAmount: 0,
+        totalPaidPaise: 0,
+        cashPaidAmount: 0,
+        cashPaidPaise: 0,
+        onlineVerifiedAmount: 0,
+        onlineVerifiedPaise: 0,
+        remainingBalance: prep.remainingBalance,
+        remainingBalancePaise: prep.remainingBalancePaise,
+        itemsCount: prep.initialPurchase ? prep.initialPurchase.items.length : 0,
+        purchasesCount: prep.initialPurchase ? 1 : 0,
+        paymentsCount: 0,
+        adjustmentsCount: 0,
+        totalAdjustmentAmount: 0,
+        totalAdjustmentPaise: 0,
+        firstPurchaseDateIst: prep.initialPurchase ? prep.initialPurchase.dateIst : "",
+        lastPurchaseDateIst: prep.initialPurchase ? prep.initialPurchase.dateIst : "",
+        lastPurchaseSummary: prep.initialPurchase ? prep.initialPurchase.summary : "",
+        lastPaymentDateIst: "",
+        notes: prep.notes || "",
+        isSuspicious: false,
+        createdBy: effectiveActorUid,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+
+      if (prep.initialPurchase) {
+        const purRef = doc(db, "kathaPurchases", prep.initialPurchase.purchaseId);
+        tx.set(purRef, {
+          purchaseId: prep.initialPurchase.purchaseId,
+          recordId: prep.recordId,
+          kathaNumber: prep.kathaNumber,
+          shopId: prep.shopId,
+          kathaCustomerId: prep.kathaCustomerId,
+          registeredCustomerId: prep.registeredCustomerId || "",
+          billReference: prep.initialPurchase.billReference || "",
+          billNote: prep.initialPurchase.billNote || "",
+          dateIst: prep.initialPurchase.dateIst,
+          items: prep.initialPurchase.items,
+          subtotalAmount: prep.initialPurchase.subtotalAmount,
+          subtotalPaise: prep.initialPurchase.subtotalPaise,
+          previousBalance: 0,
+          newBalance: prep.initialPurchase.subtotalAmount,
+          createdBy: effectiveActorUid,
+          createdAt: serverTimestamp(),
+        });
+      }
+
+      tx.set(logRef, {
+        logId,
+        shopId: prep.shopId,
+        recordId: prep.recordId,
+        kathaNumber: prep.kathaNumber,
+        registeredCustomerId: prep.registeredCustomerId || "",
+        actorUid: effectiveActorUid,
+        actorRole: "shopkeeper",
+        action: "katha_created",
+        summary: `Opened Katha ${prep.kathaNumber} for ${prep.customerName || prep.normalizedPhone}${
+          prep.initialPurchase ? ` with initial bill ₹${prep.initialPurchase.subtotalAmount}` : ""
+        }`.slice(0, 400),
+        amountDelta: prep.totalCreditAmount,
+        metadata: JSON.stringify({ kathaCustomerId: prep.kathaCustomerId }).slice(0, 1000),
+        dateIst: prep.dateIst,
         createdAt: serverTimestamp(),
       });
-    }
-
-    tx.set(logRef, {
-      logId,
-      shopId: prep.shopId,
-      recordId: prep.recordId,
-      kathaNumber: prep.kathaNumber,
-      registeredCustomerId: prep.registeredCustomerId || "",
-      actorUid: params.actorUid,
-      actorRole: "shopkeeper",
-      action: "katha_created",
-      summary: `Opened Katha ${prep.kathaNumber} for ${prep.customerName || prep.normalizedPhone}${
-        prep.initialPurchase ? ` with initial bill ₹${prep.initialPurchase.subtotalAmount}` : ""
-      }`.slice(0, 400),
-      amountDelta: prep.totalCreditAmount,
-      metadata: JSON.stringify({ kathaCustomerId: prep.kathaCustomerId }).slice(0, 1000),
-      dateIst: prep.dateIst,
-      createdAt: serverTimestamp(),
     });
-  });
+  } catch (err: any) {
+    const isPermErr =
+      err?.code === "permission-denied" ||
+      /Missing or insufficient permissions/i.test(String(err?.message || ""));
+    if (!isPermErr) throw err;
+
+    try {
+      const restRes = await postKathaApi<any>("/api/katha/shopkeeper/commit-create-record", {
+        shopId: prep.shopId,
+        recordId: prep.recordId,
+        kathaNumber: prep.kathaNumber,
+        lockId: prep.lockId,
+        kathaCustomerId: prep.kathaCustomerId,
+        logId,
+        mobile: params.mobile,
+        alternatePhone: params.alternatePhone,
+        customerName: params.customerName,
+        nickname: params.nickname,
+        address: params.address,
+        registeredCustomerId: prep.registeredCustomerId || "",
+        dueDate: params.dueDate,
+        creditLimit: params.creditLimit,
+        notes: params.notes,
+        initialItems: params.initialItems,
+        purchaseId: prep.initialPurchase?.purchaseId || "",
+        billReference: params.billReference,
+        billNote: params.billNote,
+      });
+      if (!restRes?.ok) {
+        throw err;
+      }
+    } catch (fallbackErr: any) {
+      console.error("KATHA_CREATE_FALLBACK_FAILED", {
+        code: fallbackErr?.code || "",
+        diag: fallbackErr?.diag || null,
+        message: String(fallbackErr?.message || ""),
+      });
+      throw fallbackErr;
+    }
+  }
 
   if (prep.registeredCustomerId) {
     void sendNotification({

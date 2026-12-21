@@ -58,6 +58,12 @@ function toFirestoreRestValue(val: any): Record<string, any> {
     }
     return { doubleValue: val };
   }
+  if (Array.isArray(val)) {
+    return { arrayValue: { values: val.map((item) => toFirestoreRestValue(item)) } };
+  }
+  if (typeof val === "object") {
+    return { mapValue: { fields: toFirestoreRestFields(val as Record<string, any>) } };
+  }
   return { stringValue: String(val) };
 }
 
@@ -135,6 +141,10 @@ function inspectRawKathaRecordFields(rawFields: Record<string, any>, recordId: s
   }
   const phone = asStr("normalizedPhone");
   if (phone === null || phone.length !== 10) issues.push(`rec.normalizedPhone:${valType(rawFields.normalizedPhone)}`);
+  const statusVal = asStr("status");
+  if (statusVal === null || !["open", "partial", "overdue"].includes(statusVal)) {
+    issues.push(`rec.status:${valType(rawFields.status)}(${String(statusVal || "")})`);
+  }
   for (const reqNum of [
     "totalCreditAmount",
     "totalCreditPaise",
@@ -200,6 +210,174 @@ function inspectRawKathaRecordFields(rawFields: Record<string, any>, recordId: s
   const susp = rawFields.isSuspicious;
   if (susp && !("nullValue" in susp) && !("booleanValue" in susp)) {
     issues.push(`rec.isSuspicious:${valType(susp)}`);
+  }
+  return issues;
+}
+
+function inspectRawKathaCustomerFields(
+  rawFields: Record<string, any>,
+  expectedCustomerId: string,
+  expectedShopId: string,
+  expectedPhone: string,
+  prefix: string = "cust"
+): string[] {
+  const issues: string[] = [];
+  const valType = (v: any) => (v && typeof v === "object" ? Object.keys(v)[0] || "empty" : "missing");
+  const asStr = (k: string): string | null =>
+    rawFields[k] && typeof rawFields[k].stringValue === "string" ? rawFields[k].stringValue : null;
+  const asNum = (k: string): number | null => {
+    const f = rawFields[k];
+    if (!f || typeof f !== "object") return null;
+    if ("integerValue" in f) return Number(f.integerValue);
+    if ("doubleValue" in f) return Number(f.doubleValue);
+    return null;
+  };
+  const checkOptStr = (k: string, maxLen: number) => {
+    const f = rawFields[k];
+    if (!f || "nullValue" in f) return;
+    const s = asStr(k);
+    if (s === null) issues.push(`${prefix}.${k}:${valType(f)}`);
+    else if (s.length > maxLen) issues.push(`${prefix}.${k}:len${s.length}>${maxLen}`);
+  };
+
+  const cid = asStr("kathaCustomerId");
+  if (cid !== expectedCustomerId || !isValidFirestoreId(String(cid || ""))) {
+    issues.push(`${prefix}.kathaCustomerId:${cid === expectedCustomerId ? valType(rawFields.kathaCustomerId) : "mismatch"}`);
+  }
+  const sid = asStr("shopId");
+  if (sid !== expectedShopId || !isValidFirestoreId(String(sid || ""))) {
+    issues.push(`${prefix}.shopId:${sid === expectedShopId ? valType(rawFields.shopId) : "mismatch"}`);
+  }
+  const phone = asStr("normalizedPhone");
+  if (phone === null || phone.length !== 10 || phone !== expectedPhone) {
+    issues.push(`${prefix}.normalizedPhone:${phone === null ? valType(rawFields.normalizedPhone) : phone.length !== 10 ? `len${phone.length}` : "mismatch"}`);
+  }
+  for (const [k, maxLen] of [
+    ["shopName", 140],
+    ["alternatePhone", 16],
+    ["customerName", 120],
+    ["nickname", 80],
+    ["address", 300],
+    ["registeredCustomerId", 128],
+    ["activeKathaRecordId", 128],
+  ] as const) {
+    checkOptStr(k, maxLen);
+  }
+  const trc = rawFields.totalRecordsCount;
+  if (trc && !("nullValue" in trc)) {
+    const n = asNum("totalRecordsCount");
+    if (n === null || !Number.isFinite(n) || n < 0) issues.push(`${prefix}.totalRecordsCount:${valType(trc)}`);
+  }
+  return issues;
+}
+
+function inspectKathaOpenLockFields(
+  rawFields: Record<string, any>,
+  expectedLockId: string,
+  expectedShopId: string,
+  expectedCustomerId: string,
+  expectedRecordId: string
+): string[] {
+  const issues: string[] = [];
+  const asStr = (k: string): string | null =>
+    rawFields[k] && typeof rawFields[k].stringValue === "string" ? rawFields[k].stringValue : null;
+  if (!isValidFirestoreId(expectedLockId)) issues.push("lock.id:invalid");
+  if (asStr("lockId") !== expectedLockId) issues.push("lock.lockId:mismatch");
+  if (asStr("shopId") !== expectedShopId || !isValidFirestoreId(expectedShopId)) issues.push("lock.shopId:mismatch");
+  if (asStr("kathaCustomerId") !== expectedCustomerId || !isValidFirestoreId(expectedCustomerId)) {
+    issues.push("lock.kathaCustomerId:mismatch");
+  }
+  if (asStr("recordId") !== expectedRecordId || !isValidFirestoreId(expectedRecordId)) {
+    issues.push("lock.recordId:mismatch");
+  }
+  if (expectedLockId !== `${expectedShopId}_${expectedCustomerId}`) issues.push("lock.formula:mismatch");
+  const kn = asStr("kathaNumber");
+  if (rawFields.kathaNumber && (kn === null || kn.length > 64)) issues.push("lock.kathaNumber:invalid");
+  return issues;
+}
+
+function inspectKathaPurchaseFields(
+  rawFields: Record<string, any>,
+  expectedPurchaseId: string,
+  expectedRecordId: string,
+  expectedShopId: string,
+  expectedCustomerId: string
+): string[] {
+  const issues: string[] = [];
+  const asStr = (k: string): string | null =>
+    rawFields[k] && typeof rawFields[k].stringValue === "string" ? rawFields[k].stringValue : null;
+  const asNum = (k: string): number | null => {
+    const f = rawFields[k];
+    if (!f || typeof f !== "object") return null;
+    if ("integerValue" in f) return Number(f.integerValue);
+    if ("doubleValue" in f) return Number(f.doubleValue);
+    return null;
+  };
+  if (asStr("purchaseId") !== expectedPurchaseId || !isValidFirestoreId(expectedPurchaseId)) {
+    issues.push("pur.purchaseId:invalid");
+  }
+  if (asStr("recordId") !== expectedRecordId || !isValidFirestoreId(expectedRecordId)) {
+    issues.push("pur.recordId:invalid");
+  }
+  if (asStr("shopId") !== expectedShopId || !isValidFirestoreId(expectedShopId)) {
+    issues.push("pur.shopId:invalid");
+  }
+  if (asStr("kathaCustomerId") !== expectedCustomerId || !isValidFirestoreId(expectedCustomerId)) {
+    issues.push("pur.kathaCustomerId:invalid");
+  }
+  const dateIst = asStr("dateIst");
+  if (dateIst === null || dateIst.length > 20) issues.push("pur.dateIst:invalid");
+  const itemsVal = rawFields.items?.arrayValue?.values;
+  if (!Array.isArray(itemsVal) || itemsVal.length < 1 || itemsVal.length > 50 || !itemsVal[0]?.mapValue) {
+    issues.push("pur.items:invalid");
+  }
+  const sub = asNum("subtotalAmount");
+  const subP = asNum("subtotalPaise");
+  if (sub === null || !Number.isFinite(sub) || sub <= 0) issues.push("pur.subtotalAmount:invalid");
+  if (subP === null || !Number.isFinite(subP) || subP <= 0) issues.push("pur.subtotalPaise:invalid");
+  for (const [k, maxLen] of [
+    ["kathaNumber", 64],
+    ["registeredCustomerId", 128],
+    ["billReference", 80],
+    ["billNote", 400],
+    ["createdBy", 128],
+  ] as const) {
+    const f = rawFields[k];
+    if (!f || "nullValue" in f) continue;
+    const s = asStr(k);
+    if (s === null || s.length > maxLen) issues.push(`pur.${k}:invalid`);
+  }
+  return issues;
+}
+
+function inspectKathaAuditLogFields(
+  rawFields: Record<string, any>,
+  expectedLogId: string,
+  expectedShopId: string,
+  expectedActorUid: string
+): string[] {
+  const issues: string[] = [];
+  const asStr = (k: string): string | null =>
+    rawFields[k] && typeof rawFields[k].stringValue === "string" ? rawFields[k].stringValue : null;
+  if (asStr("logId") !== expectedLogId || !isValidFirestoreId(expectedLogId)) issues.push("log.logId:invalid");
+  if (asStr("shopId") !== expectedShopId || !isValidFirestoreId(expectedShopId)) issues.push("log.shopId:invalid");
+  if (asStr("actorUid") !== expectedActorUid || !isValidFirestoreId(expectedActorUid)) {
+    issues.push("log.actorUid:mismatch");
+  }
+  for (const [k, maxLen] of [
+    ["actorRole", 40],
+    ["action", 80],
+    ["summary", 400],
+    ["recordId", 128],
+    ["kathaNumber", 64],
+    ["registeredCustomerId", 128],
+    ["metadata", 1000],
+    ["dateIst", 20],
+  ] as const) {
+    const f = rawFields[k];
+    if (!f || "nullValue" in f) continue;
+    const s = asStr(k);
+    if (s === null || s.length > maxLen) issues.push(`log.${k}:invalid`);
   }
   return issues;
 }
@@ -662,10 +840,12 @@ export function registerKathaRoutes(app: Express, deps: KathaRouteDeps) {
         const finalAddress =
           String(address || "").trim().slice(0, 300) ||
           String(existingCust?.address || "").trim().slice(0, 300);
+        const existingRegUid = String(existingCust?.registeredCustomerId || "").trim();
         let resolvedRegUid =
           (registeredCustomerId && isValidFirestoreId(String(registeredCustomerId))
             ? String(registeredCustomerId)
-            : "") || String(existingCust?.registeredCustomerId || "");
+            : "") ||
+          (existingRegUid && isValidFirestoreId(existingRegUid) ? existingRegUid : "");
         if (!resolvedRegUid) {
           const phoneHashKey = `ph_${sha256Hex(`phone:${mobileRes.normalized}`).slice(0, 40)}`;
           const lookupKeyDoc = await fetchFirestoreDocument(
@@ -710,7 +890,7 @@ export function registerKathaRoutes(app: Express, deps: KathaRouteDeps) {
           shopLocation,
           shopLogoUrl,
           normalizedPhone: mobileRes.normalized,
-          alternatePhone: cleanAltPhone || String(existingCust?.alternatePhone || ""),
+          alternatePhone: (cleanAltPhone || String(existingCust?.alternatePhone || "")).trim().slice(0, 16),
           customerName: finalName,
           nickname: finalNickname,
           address: finalAddress,
@@ -743,6 +923,590 @@ export function registerKathaRoutes(app: Express, deps: KathaRouteDeps) {
         });
       } catch {
         res.status(500).json({ error: "Could not prepare Katha record." });
+      }
+    }
+  );
+
+  // POST /api/katha/shopkeeper/commit-create-record
+  // Executes the atomic multi-document Create Katha Record commit via Firestore REST v1 using
+  // the CALLER's own Firebase ID token (zero Admin SDK, 100% governed by firestore.rules).
+  app.post(
+    "/api/katha/shopkeeper/commit-create-record",
+    createRateLimiter("katha-commit-create-record", 25, 60_000),
+    async (req: Request, res: Response) => {
+      const ctx = await requireVerifiedShopkeeperOrAdmin(req, res, req.body?.shopId);
+      if (!ctx) return;
+
+      try {
+        const {
+          recordId,
+          kathaNumber,
+          lockId,
+          kathaCustomerId,
+          logId,
+          mobile,
+          alternatePhone,
+          customerName,
+          nickname,
+          address,
+          registeredCustomerId,
+          dueDate,
+          creditLimit,
+          notes,
+          initialItems,
+          purchaseId,
+          billReference,
+          billNote,
+        } = req.body || {};
+
+        const cleanRecordId = String(recordId || "").trim();
+        const cleanKathaNumber = String(kathaNumber || "").trim().slice(0, 64);
+        const cleanLogId = String(logId || "").trim();
+        if (
+          !isValidFirestoreId(cleanRecordId) ||
+          !isValidFirestoreId(cleanLogId) ||
+          cleanKathaNumber.length < 6
+        ) {
+          res.status(400).json({ error: "Invalid Katha record identifiers." });
+          return;
+        }
+
+        const mobileRes = normalizeIndianMobile(mobile || "");
+        if (!mobileRes.ok) {
+          res.status(400).json({
+            code: "INVALID_MOBILE",
+            error: "A valid 10-digit mobile number is required to open a Katha record.",
+          });
+          return;
+        }
+
+        let cleanAltPhone = "";
+        if (alternatePhone && String(alternatePhone).trim()) {
+          const altRes = normalizeIndianMobile(String(alternatePhone));
+          if (!altRes.ok) {
+            res.status(400).json({ error: "Alternate phone must be a valid 10-digit mobile number." });
+            return;
+          }
+          cleanAltPhone = altRes.normalized;
+        }
+
+        const expectedCustomerId = `kc_${ctx.shopId}_${mobileRes.normalized}`.slice(0, 128);
+        const expectedLockId = `${ctx.shopId}_${expectedCustomerId}`.slice(0, 128);
+        if (
+          (kathaCustomerId && String(kathaCustomerId) !== expectedCustomerId) ||
+          (lockId && String(lockId) !== expectedLockId)
+        ) {
+          res.status(400).json({ error: "Katha customer/lock identifier mismatch." });
+          return;
+        }
+
+        const [rawLock, existingLock, rawCust, existingCust, shopDoc] = await Promise.all([
+          fetchRawFirestoreRestDoc("kathaOpenLocks", expectedLockId, ctx.authUser.idToken),
+          fetchFirestoreDocument("kathaOpenLocks", expectedLockId, ctx.authUser.idToken),
+          fetchRawFirestoreRestDoc("kathaCustomers", expectedCustomerId, ctx.authUser.idToken),
+          fetchFirestoreDocument("kathaCustomers", expectedCustomerId, ctx.authUser.idToken),
+          fetchFirestoreDocument("shops", ctx.shopId, ctx.authUser.idToken),
+        ]);
+        if (rawLock.status === 403) {
+          res.status(403).json({
+            code: "LOCK_READ_DENIED",
+            error: "Unable to verify open Katha lock for this shop owner account.",
+            diag: { stage: "read_lock", status: rawLock.status, uidMatch: ctx.shopId === ctx.authUser.uid, isAdmin: ctx.isAdmin },
+          });
+          return;
+        }
+        if (rawCust.status === 403) {
+          res.status(403).json({
+            code: "CUSTOMER_READ_DENIED",
+            error: "Unable to verify existing Katha customer record for this shop owner account.",
+            diag: { stage: "read_customer", status: rawCust.status, uidMatch: ctx.shopId === ctx.authUser.uid, isAdmin: ctx.isAdmin },
+          });
+          return;
+        }
+        if (existingLock) {
+          res.status(409).json({
+            code: "DUPLICATE_OPEN_KATHA",
+            error: `This customer already has an OPEN Katha record (${existingLock.kathaNumber || existingLock.recordId}) in your shop.`,
+            existingRecordId: existingLock.recordId,
+          });
+          return;
+        }
+
+        let parsedPurchase: ValidatedItemsSuccess | null = null;
+        if (Array.isArray(initialItems) && initialItems.length > 0) {
+          const check = await validateAndPriceItems(
+            initialItems,
+            ctx.shopId,
+            ctx.authUser.idToken
+          );
+          if (!check.ok) {
+            res.status(400).json({ error: (check as ValidatedItemsFailure).error });
+            return;
+          }
+          parsedPurchase = check as ValidatedItemsSuccess;
+        }
+
+        const nowMs = Date.now();
+        const dateIst = getIstDateString(nowMs);
+        const subtotalPaise = parsedPurchase ? parsedPurchase.subtotalPaise : 0;
+        const subtotalAmount = parsedPurchase ? parsedPurchase.subtotalAmount : 0;
+        const dueAtMs = parseDueDateIstEndMs(dueDate);
+        const cleanDueDate = dueAtMs ? String(dueDate).trim() : "";
+        const resolvedLimit =
+          creditLimit !== undefined && creditLimit !== null && Number(creditLimit) > 0
+            ? roundRupees(Math.min(5000000, Number(creditLimit)))
+            : null;
+        if (resolvedLimit !== null && subtotalAmount > resolvedLimit) {
+          res.status(400).json({
+            code: "CREDIT_LIMIT_EXCEEDED",
+            error: `Initial bill ₹${subtotalAmount} exceeds configured credit limit ₹${resolvedLimit}.`,
+          });
+          return;
+        }
+
+        const shopName = String(shopDoc?.name || "Village Shop").slice(0, 140);
+        const shopLocation = String(shopDoc?.address || "").trim().slice(0, 200);
+        const shopLogoUrl = String(shopDoc?.imageUrl || shopDoc?.logoUrl || "").trim().slice(0, 500);
+        const finalName =
+          String(customerName || "").trim().slice(0, 120) ||
+          String(existingCust?.customerName || "").trim().slice(0, 120) ||
+          `Customer (${mobileRes.normalized.slice(-4)})`;
+        const finalNickname =
+          String(nickname || "").trim().slice(0, 80) ||
+          String(existingCust?.nickname || "").trim().slice(0, 80);
+        const finalAddress =
+          String(address || "").trim().slice(0, 300) ||
+          String(existingCust?.address || "").trim().slice(0, 300);
+        const existingRegUid = String(existingCust?.registeredCustomerId || "").trim();
+        const finalRegUid =
+          (registeredCustomerId && isValidFirestoreId(String(registeredCustomerId))
+            ? String(registeredCustomerId)
+            : "") ||
+          (existingRegUid && isValidFirestoreId(existingRegUid) ? existingRegUid : "");
+        const finalAltPhone = (
+          cleanAltPhone || String(existingCust?.alternatePhone || "")
+        )
+          .trim()
+          .slice(0, 16);
+        const rawPrevCount = existingCust ? Number(existingCust.totalRecordsCount) : 0;
+        const prevCount =
+          Number.isFinite(rawPrevCount) && rawPrevCount >= 0 ? Math.floor(rawPrevCount) : 0;
+        const rawStatus = computeNextKathaStatus({
+          remainingBalancePaise: subtotalPaise,
+          totalPaidPaise: 0,
+          dueAtMs,
+          nowMs,
+        });
+        const status = rawStatus === "settled" ? "open" : rawStatus;
+        const linkStatus = finalRegUid ? "linked_registered" : "walkin";
+        const cleanPurchaseId =
+          parsedPurchase && purchaseId && isValidFirestoreId(String(purchaseId))
+            ? String(purchaseId)
+            : parsedPurchase
+            ? `kpur_${nowMs.toString(36)}_${crypto.randomBytes(4).toString("hex").toLowerCase()}`
+            : "";
+
+        const cfg = getFirebaseConfig();
+        const docPrefix = `projects/${cfg.projectId}/databases/${cfg.firestoreDatabaseId}/documents`;
+
+        const writes: any[] = [];
+        const writeLabels: string[] = [];
+        if (existingCust && rawCust.updateTime) {
+          const custPatch = {
+            alternatePhone: finalAltPhone,
+            customerName: finalName,
+            nickname: finalNickname,
+            address: finalAddress,
+            registeredCustomerId: finalRegUid,
+            activeKathaRecordId: cleanRecordId,
+            totalRecordsCount: prevCount + 1,
+          };
+          writes.push({
+            update: {
+              name: `${docPrefix}/kathaCustomers/${expectedCustomerId}`,
+              fields: toFirestoreRestFields(custPatch),
+            },
+            updateMask: { fieldPaths: Object.keys(custPatch) },
+            updateTransforms: [{ fieldPath: "updatedAt", setToServerValue: "REQUEST_TIME" }],
+            currentDocument: { updateTime: rawCust.updateTime },
+          });
+          writeLabels.push("cust");
+        } else {
+          const custDoc = {
+            kathaCustomerId: expectedCustomerId,
+            shopId: ctx.shopId,
+            shopName,
+            normalizedPhone: mobileRes.normalized,
+            alternatePhone: cleanAltPhone,
+            customerName: finalName,
+            nickname: finalNickname,
+            address: finalAddress,
+            registeredCustomerId: finalRegUid,
+            activeKathaRecordId: cleanRecordId,
+            totalRecordsCount: prevCount + 1,
+          };
+          writes.push({
+            update: {
+              name: `${docPrefix}/kathaCustomers/${expectedCustomerId}`,
+              fields: toFirestoreRestFields(custDoc),
+            },
+            updateTransforms: [
+              { fieldPath: "createdAt", setToServerValue: "REQUEST_TIME" },
+              { fieldPath: "updatedAt", setToServerValue: "REQUEST_TIME" },
+            ],
+            currentDocument: { exists: false },
+          });
+          writeLabels.push("cust");
+        }
+
+        writes.push({
+          update: {
+            name: `${docPrefix}/kathaOpenLocks/${expectedLockId}`,
+            fields: toFirestoreRestFields({
+              lockId: expectedLockId,
+              shopId: ctx.shopId,
+              kathaCustomerId: expectedCustomerId,
+              recordId: cleanRecordId,
+              kathaNumber: cleanKathaNumber,
+            }),
+          },
+          updateTransforms: [{ fieldPath: "createdAt", setToServerValue: "REQUEST_TIME" }],
+          currentDocument: { exists: false },
+        });
+        writeLabels.push("lock");
+
+        writes.push({
+          update: {
+            name: `${docPrefix}/kathaRecords/${cleanRecordId}`,
+            fields: toFirestoreRestFields({
+              recordId: cleanRecordId,
+              kathaNumber: cleanKathaNumber,
+              shopId: ctx.shopId,
+              shopName,
+              shopLocation,
+              shopLogoUrl,
+              kathaCustomerId: expectedCustomerId,
+              customerName: finalName,
+              nickname: finalNickname,
+              normalizedPhone: mobileRes.normalized,
+              alternatePhone: finalAltPhone,
+              address: finalAddress,
+              registeredCustomerId: finalRegUid,
+              linkStatus,
+              linkedAtMs: finalRegUid ? nowMs : undefined,
+              status,
+              creditLimit: resolvedLimit ?? undefined,
+              dueDate: cleanDueDate,
+              dueAtMs: dueAtMs ?? undefined,
+              totalCreditAmount: subtotalAmount,
+              totalCreditPaise: subtotalPaise,
+              totalPaidAmount: 0,
+              totalPaidPaise: 0,
+              cashPaidAmount: 0,
+              cashPaidPaise: 0,
+              onlineVerifiedAmount: 0,
+              onlineVerifiedPaise: 0,
+              remainingBalance: subtotalAmount,
+              remainingBalancePaise: subtotalPaise,
+              itemsCount: parsedPurchase ? parsedPurchase.items.length : 0,
+              purchasesCount: parsedPurchase ? 1 : 0,
+              paymentsCount: 0,
+              adjustmentsCount: 0,
+              totalAdjustmentAmount: 0,
+              totalAdjustmentPaise: 0,
+              firstPurchaseDateIst: parsedPurchase ? dateIst : "",
+              lastPurchaseDateIst: parsedPurchase ? dateIst : "",
+              lastPurchaseSummary: parsedPurchase ? parsedPurchase.summary : "",
+              lastPaymentDateIst: "",
+              notes: String(notes || "").trim().slice(0, 500),
+              isSuspicious: false,
+              createdBy: ctx.authUser.uid,
+            }),
+          },
+          updateTransforms: [
+            { fieldPath: "createdAt", setToServerValue: "REQUEST_TIME" },
+            { fieldPath: "updatedAt", setToServerValue: "REQUEST_TIME" },
+          ],
+          currentDocument: { exists: false },
+        });
+        writeLabels.push("rec");
+
+        if (parsedPurchase && cleanPurchaseId) {
+          writes.push({
+            update: {
+              name: `${docPrefix}/kathaPurchases/${cleanPurchaseId}`,
+              fields: toFirestoreRestFields({
+                purchaseId: cleanPurchaseId,
+                recordId: cleanRecordId,
+                kathaNumber: cleanKathaNumber,
+                shopId: ctx.shopId,
+                kathaCustomerId: expectedCustomerId,
+                registeredCustomerId: finalRegUid,
+                billReference: String(billReference || "").trim().slice(0, 80),
+                billNote: String(billNote || "").trim().slice(0, 400),
+                dateIst,
+                items: parsedPurchase.items,
+                subtotalAmount,
+                subtotalPaise,
+                previousBalance: 0,
+                newBalance: subtotalAmount,
+                createdBy: ctx.authUser.uid,
+              }),
+            },
+            updateTransforms: [{ fieldPath: "createdAt", setToServerValue: "REQUEST_TIME" }],
+            currentDocument: { exists: false },
+          });
+          writeLabels.push("pur");
+        }
+
+        writes.push({
+          update: {
+            name: `${docPrefix}/kathaAuditLogs/${cleanLogId}`,
+            fields: toFirestoreRestFields({
+              logId: cleanLogId,
+              shopId: ctx.shopId,
+              recordId: cleanRecordId,
+              kathaNumber: cleanKathaNumber,
+              registeredCustomerId: finalRegUid,
+              actorUid: ctx.authUser.uid,
+              actorRole: ctx.isAdmin ? "admin" : "shopkeeper",
+              action: "katha_created",
+              summary: `Opened Katha ${cleanKathaNumber} for ${finalName || mobileRes.normalized}${
+                parsedPurchase ? ` with initial bill ₹${subtotalAmount}` : ""
+              }`.slice(0, 400),
+              amountDelta: subtotalAmount,
+              metadata: JSON.stringify({ kathaCustomerId: expectedCustomerId }).slice(0, 1000),
+              dateIst,
+            }),
+          },
+          updateTransforms: [{ fieldPath: "createdAt", setToServerValue: "REQUEST_TIME" }],
+          currentDocument: { exists: false },
+        });
+        writeLabels.push("log");
+
+        const commitUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
+          cfg.projectId
+        )}/databases/${encodeURIComponent(cfg.firestoreDatabaseId)}/documents:commit`;
+        const commitResp = await fetch(commitUrl, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${ctx.authUser.idToken}`,
+          },
+          body: JSON.stringify({ writes }),
+          signal: AbortSignal.timeout(10_000),
+        });
+        const commitJson = await commitResp.json().catch(() => ({}));
+        if (!commitResp.ok) {
+          const fsCode = String(commitJson?.error?.status || "UNKNOWN");
+          const fsMsg = String(commitJson?.error?.message || "").slice(0, 220);
+
+          const custIssues: string[] = [];
+          const writeIssues: string[] = [];
+          if (fsCode === "PERMISSION_DENIED") {
+            const custWriteIdx = writeLabels.indexOf("cust");
+            const lockWriteIdx = writeLabels.indexOf("lock");
+            const recWriteIdx = writeLabels.indexOf("rec");
+            const purWriteIdx = writeLabels.indexOf("pur");
+            const logWriteIdx = writeLabels.indexOf("log");
+            if (existingCust && rawCust.rawFields && custWriteIdx >= 0) {
+              custIssues.push(
+                ...inspectRawKathaCustomerFields(
+                  rawCust.rawFields,
+                  expectedCustomerId,
+                  ctx.shopId,
+                  mobileRes.normalized,
+                  "oldCust"
+                )
+              );
+              const mergedCustFields: Record<string, any> = {
+                ...rawCust.rawFields,
+                ...(writes[custWriteIdx]?.update?.fields || {}),
+              };
+              custIssues.push(
+                ...inspectRawKathaCustomerFields(
+                  mergedCustFields,
+                  expectedCustomerId,
+                  ctx.shopId,
+                  mobileRes.normalized,
+                  "newCust"
+                )
+              );
+            } else if (custWriteIdx >= 0) {
+              custIssues.push(
+                ...inspectRawKathaCustomerFields(
+                  writes[custWriteIdx]?.update?.fields || {},
+                  expectedCustomerId,
+                  ctx.shopId,
+                  mobileRes.normalized,
+                  "newCust"
+                )
+              );
+            }
+            if (lockWriteIdx >= 0) {
+              writeIssues.push(
+                ...inspectKathaOpenLockFields(
+                  writes[lockWriteIdx]?.update?.fields || {},
+                  expectedLockId,
+                  ctx.shopId,
+                  expectedCustomerId,
+                  cleanRecordId
+                )
+              );
+            }
+            if (recWriteIdx >= 0) {
+              writeIssues.push(
+                ...inspectRawKathaRecordFields(writes[recWriteIdx]?.update?.fields || {}, cleanRecordId)
+              );
+            }
+            if (purWriteIdx >= 0 && cleanPurchaseId) {
+              writeIssues.push(
+                ...inspectKathaPurchaseFields(
+                  writes[purWriteIdx]?.update?.fields || {},
+                  cleanPurchaseId,
+                  cleanRecordId,
+                  ctx.shopId,
+                  expectedCustomerId
+                )
+              );
+            }
+            if (logWriteIdx >= 0) {
+              writeIssues.push(
+                ...inspectKathaAuditLogFields(
+                  writes[logWriteIdx]?.update?.fields || {},
+                  cleanLogId,
+                  ctx.shopId,
+                  ctx.authUser.uid
+                )
+              );
+            }
+          }
+
+          // Zero-mutation atomic per-write isolation probe: appends an impossible verify precondition
+          // on kathaCustomers so no write can ever commit, exposing which exact write(s) rules deny.
+          const probeResults: Record<string, string> = {};
+          if (fsCode === "PERMISSION_DENIED" && rawCust.status === 200) {
+            const impossibleVerify = {
+              verify: `${docPrefix}/kathaCustomers/${expectedCustomerId}`,
+              currentDocument: { updateTime: "2000-01-01T00:00:00Z" },
+            };
+            await Promise.all(
+              writes.map(async (w, idx) => {
+                const label = writeLabels[idx] || `w${idx}`;
+                try {
+                  const pResp = await fetch(commitUrl, {
+                    method: "POST",
+                    headers: {
+                      "Content-Type": "application/json",
+                      Authorization: `Bearer ${ctx.authUser.idToken}`,
+                    },
+                    body: JSON.stringify({ writes: [w, impossibleVerify] }),
+                    signal: AbortSignal.timeout(8_000),
+                  });
+                  const pJson = await pResp.json().catch(() => ({}));
+                  probeResults[label] = String(pJson?.error?.status || `HTTP_${pResp.status}`);
+                } catch {
+                  probeResults[label] = "PROBE_ERR";
+                }
+              })
+            );
+          }
+
+          const deniedWrites = Object.entries(probeResults)
+            .filter(([, status]) => status === "PERMISSION_DENIED")
+            .map(([label]) => label);
+          const allIssues = [...custIssues, ...writeIssues].slice(0, 6);
+
+          const recWriteIdxForDbg = writeLabels.indexOf("rec");
+          const recFieldsForDbg = recWriteIdxForDbg >= 0 ? writes[recWriteIdxForDbg]?.update?.fields || {} : {};
+          const recNullKeys = Object.entries(recFieldsForDbg)
+            .filter(([, v]: [string, any]) => v && typeof v === "object" && "nullValue" in v)
+            .map(([k]) => k);
+          const recDebug = {
+            status: String(recFieldsForDbg.status?.stringValue || ""),
+            linkStatus: String(recFieldsForDbg.linkStatus?.stringValue || ""),
+            createdByMatch: String(recFieldsForDbg.createdBy?.stringValue || "") === ctx.authUser.uid,
+            nullKeys: recNullKeys,
+            shopNameLen: String(recFieldsForDbg.shopName?.stringValue || "").length,
+            logoLen: String(recFieldsForDbg.shopLogoUrl?.stringValue || "").length,
+            summaryLen: String(recFieldsForDbg.lastPurchaseSummary?.stringValue || "").length,
+            altLen: String(recFieldsForDbg.alternatePhone?.stringValue || "").length,
+            regLen: String(recFieldsForDbg.registeredCustomerId?.stringValue || "").length,
+            keysCount: Object.keys(recFieldsForDbg).length,
+          };
+
+          const diag = {
+            httpStatus: commitResp.status,
+            fsCode,
+            uidMatch: ctx.shopId === ctx.authUser.uid,
+            role: String(ctx.callerProfile?.role || "missing"),
+            blocked: ctx.callerProfile?.isBlocked === true,
+            isAdmin: ctx.isAdmin,
+            rawLockStatus: rawLock.status,
+            rawCustStatus: rawCust.status,
+            custMode: existingCust && rawCust.updateTime ? "update" : "create",
+            writesCount: writes.length,
+            hasInitialPurchase: Boolean(parsedPurchase && cleanPurchaseId),
+            custKeys: rawCust.rawFields ? Object.keys(rawCust.rawFields).sort().slice(0, 20) : [],
+            custIssues: custIssues.slice(0, 8),
+            writeIssues: writeIssues.slice(0, 8),
+            probeResults,
+            deniedWrites,
+            recDebug,
+            fsMsg,
+          };
+          console.error("KATHA_CREATE_REST_COMMIT_DENIED", diag);
+
+          if (commitResp.status === 409 || fsCode === "ALREADY_EXISTS") {
+            res.status(409).json({
+              code: "KATHA_ALREADY_EXISTS",
+              error: "A Katha record or customer lock already exists for this mobile number. Please refresh and try again.",
+              diag,
+            });
+            return;
+          }
+          if (fsCode === "FAILED_PRECONDITION") {
+            res.status(409).json({
+              code: "KATHA_PRECONDITION_FAILED",
+              error: "Customer Katha state changed while saving. Please try again.",
+              diag,
+            });
+            return;
+          }
+          if (commitResp.status === 400 || fsCode === "INVALID_ARGUMENT") {
+            res.status(400).json({
+              code: "KATHA_INVALID_PAYLOAD",
+              error: `Could not save Katha record (${fsCode}): ${fsMsg || "Invalid record data."}`,
+              diag,
+            });
+            return;
+          }
+          const extraDetailParts: string[] = [];
+          if (deniedWrites.length > 0) extraDetailParts.push(`denied=${deniedWrites.join("+")}`);
+          if (allIssues.length > 0) extraDetailParts.push(`bad=${allIssues.join(",")}`);
+          if (deniedWrites.includes("rec") && allIssues.length === 0) {
+            extraDetailParts.push(
+              `recSt=${recDebug.status},cb=${recDebug.createdByMatch},n=${recNullKeys.join("/") || "0"}`
+            );
+          }
+          const extraDetail = extraDetailParts.length > 0 ? `, ${extraDetailParts.join(", ")}` : "";
+          res.status(commitResp.status === 403 ? 403 : 500).json({
+            code: "FIRESTORE_COMMIT_DENIED",
+            error: `Unable to create Katha record (${fsCode}, lock=${rawLock.status}, cust=${rawCust.status}, mode=${diag.custMode}, role=${diag.role}${extraDetail}).`,
+            diag,
+          });
+          return;
+        }
+
+        res.json({
+          ok: true,
+          recordId: cleanRecordId,
+          kathaNumber: cleanKathaNumber,
+          kathaCustomerId: expectedCustomerId,
+          registeredCustomerId: finalRegUid,
+        });
+      } catch {
+        res.status(500).json({ error: "Could not commit Katha record." });
       }
     }
   );

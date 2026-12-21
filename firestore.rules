@@ -52,6 +52,8 @@ service cloud.firestore {
 
     function isBootstrapAdmin() {
       return isSignedIn() &&
+        ('email' in request.auth.token) &&
+        ('email_verified' in request.auth.token) &&
         request.auth.token.email == 'aravindkasarla5@gmail.com' &&
         request.auth.token.email_verified == true;
     }
@@ -89,6 +91,65 @@ service cloud.firestore {
       return userDoc != null && (
         userDoc.data.role == 'admin' ||
         (userDoc.data.role == 'shopkeeper' && shopId == request.auth.uid)
+      );
+    }
+
+    // Single-read role/ownership check for multi-document Katha transactions (zero exists() calls)
+    function kathaCanWriteForShop(shopId) {
+      return isSignedIn() && (
+        (
+          ('email' in request.auth.token) &&
+          ('email_verified' in request.auth.token) &&
+          request.auth.token.email == 'aravindkasarla5@gmail.com' &&
+          request.auth.token.email_verified == true
+        ) ||
+        (
+          shopId == request.auth.uid &&
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'shopkeeper' &&
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('isBlocked', false) != true
+        ) ||
+        (
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' &&
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('isBlocked', false) != true
+        )
+      );
+    }
+
+    function kathaCanReadForShop(shopId) {
+      return isSignedIn() && (
+        (
+          ('email' in request.auth.token) &&
+          ('email_verified' in request.auth.token) &&
+          request.auth.token.email == 'aravindkasarla5@gmail.com' &&
+          request.auth.token.email_verified == true
+        ) ||
+        (
+          shopId == request.auth.uid &&
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'shopkeeper'
+        ) ||
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
+      );
+    }
+
+    function kathaIsActiveShopkeeperInline(shopId) {
+      return isSignedIn() &&
+        shopId == request.auth.uid &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'shopkeeper' &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('isBlocked', false) != true;
+    }
+
+    function kathaIsActiveAdminInline() {
+      return isSignedIn() && (
+        (
+          ('email' in request.auth.token) &&
+          ('email_verified' in request.auth.token) &&
+          request.auth.token.email == 'aravindkasarla5@gmail.com' &&
+          request.auth.token.email_verified == true
+        ) ||
+        (
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' &&
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('isBlocked', false) != true
+        )
       );
     }
 
@@ -183,7 +244,7 @@ service cloud.firestore {
         (!('walletTransactionId' in data) || isValidString(data.walletTransactionId, 128)) &&
         (!('membershipCardId' in data) || isValidString(data.membershipCardId, 128)) &&
         (!('membershipNumber' in data) || isValidString(data.membershipNumber, 64)) &&
-        (!('membershipDiscountPercent' in data) || data.membershipDiscountPercent == 2) &&
+        (!('membershipDiscountPercent' in data) || data.membershipDiscountPercent == 2 || (data.membershipDiscountPercent == 0 && (!('membershipDiscountAmount' in data) || data.membershipDiscountAmount == 0))) &&
         (!('membershipDiscountAmount' in data) || (data.membershipDiscountAmount is number && data.membershipDiscountAmount >= 0)) &&
         (!('membershipOriginalTotal' in data) || (data.membershipOriginalTotal is number && data.membershipOriginalTotal >= 0)) &&
         (!('referralProcessed' in data) || data.referralProcessed is bool) &&
@@ -565,14 +626,14 @@ service cloud.firestore {
         isValidId(data.shopId) &&
         isValidString(data.normalizedPhone, 16) &&
         data.normalizedPhone.size() == 10 &&
-        (!('shopName' in data) || isValidString(data.shopName, 140)) &&
-        (!('alternatePhone' in data) || isValidString(data.alternatePhone, 16)) &&
-        (!('customerName' in data) || isValidString(data.customerName, 120)) &&
-        (!('nickname' in data) || isValidString(data.nickname, 80)) &&
-        (!('address' in data) || isValidString(data.address, 300)) &&
-        (!('registeredCustomerId' in data) || isValidString(data.registeredCustomerId, 128)) &&
+        (!('shopName' in data) || data.shopName == null || isValidString(data.shopName, 140)) &&
+        (!('alternatePhone' in data) || data.alternatePhone == null || isValidString(data.alternatePhone, 16)) &&
+        (!('customerName' in data) || data.customerName == null || isValidString(data.customerName, 120)) &&
+        (!('nickname' in data) || data.nickname == null || isValidString(data.nickname, 80)) &&
+        (!('address' in data) || data.address == null || isValidString(data.address, 300)) &&
+        (!('registeredCustomerId' in data) || data.registeredCustomerId == null || isValidString(data.registeredCustomerId, 128)) &&
         (!('activeKathaRecordId' in data) || data.activeKathaRecordId == null || isValidString(data.activeKathaRecordId, 128)) &&
-        (!('totalRecordsCount' in data) || (data.totalRecordsCount is number && data.totalRecordsCount >= 0));
+        (!('totalRecordsCount' in data) || data.totalRecordsCount == null || (data.totalRecordsCount is number && data.totalRecordsCount >= 0));
     }
 
     function isValidKathaOpenLock(data, lockId) {
@@ -636,6 +697,37 @@ service cloud.firestore {
         (!('isSuspicious' in data) || data.isSuspicious == null || data.isSuspicious is bool) &&
         (!('suspiciousReason' in data) || data.suspiciousReason == null || isValidString(data.suspiciousReason, 400)) &&
         (!('createdBy' in data) || data.createdBy == null || isValidString(data.createdBy, 128));
+    }
+
+    function isValidKathaRecordCreateCore(data, recordId) {
+      return isValidId(data.recordId) &&
+        data.recordId == recordId &&
+        isValidString(data.kathaNumber, 64) &&
+        data.kathaNumber.size() >= 6 &&
+        isValidId(data.shopId) &&
+        isValidId(data.kathaCustomerId) &&
+        isValidString(data.normalizedPhone, 16) &&
+        data.normalizedPhone.size() == 10 &&
+        data.status in ['open', 'partial', 'overdue'] &&
+        data.totalCreditAmount is number && data.totalCreditAmount >= 0 &&
+        data.totalCreditPaise is number && data.totalCreditPaise >= 0 &&
+        data.totalPaidAmount is number && data.totalPaidAmount >= 0 &&
+        data.totalPaidPaise is number && data.totalPaidPaise >= 0 &&
+        data.remainingBalance is number && data.remainingBalance >= 0 &&
+        data.remainingBalancePaise is number && data.remainingBalancePaise >= 0;
+    }
+
+    function isValidKathaRecordCreateMeta(data) {
+      return (!('creditLimit' in data) || data.creditLimit == null || (data.creditLimit is number && data.creditLimit >= 0 && data.creditLimit <= 5000000)) &&
+        (!('linkStatus' in data) || data.linkStatus == null || data.linkStatus in ['linked_registered', 'walkin', 'claimed_verified']) &&
+        (!('shopName' in data) || data.shopName == null || isValidString(data.shopName, 140)) &&
+        (!('shopLogoUrl' in data) || data.shopLogoUrl == null || isValidString(data.shopLogoUrl, 150000)) &&
+        (!('customerName' in data) || data.customerName == null || isValidString(data.customerName, 120)) &&
+        (!('alternatePhone' in data) || data.alternatePhone == null || isValidString(data.alternatePhone, 16)) &&
+        (!('registeredCustomerId' in data) || data.registeredCustomerId == null || isValidString(data.registeredCustomerId, 128)) &&
+        (!('notes' in data) || data.notes == null || isValidString(data.notes, 500)) &&
+        (!('isSuspicious' in data) || data.isSuspicious == null || data.isSuspicious is bool) &&
+        (!('createdBy' in data) || data.createdBy == null || data.createdBy == request.auth.uid);
     }
 
     function isValidKathaRecordUpdate(data, recordId) {
@@ -1592,27 +1684,19 @@ service cloud.firestore {
     match /kathaCustomers/{kathaCustomerId} {
       allow get: if isValidId(kathaCustomerId) && isSignedIn() && (
         resource == null ||
-        isBootstrapAdmin() ||
-        canReadKathaAsAdminOrShopOwner(getUserDoc(), resource.data.shopId)
+        kathaCanReadForShop(resource.data.shopId)
       );
-      allow list: if isSignedIn() && (
-        isBootstrapAdmin() ||
-        canReadKathaAsAdminOrShopOwner(getUserDoc(), resource.data.shopId)
-      );
+      allow list: if isSignedIn() && kathaCanReadForShop(resource.data.shopId);
       allow create: if isValidId(kathaCustomerId) && isSignedIn() &&
-        isValidKathaCustomer(request.resource.data, kathaCustomerId) && (
-          isBootstrapAdmin() ||
-          isActiveKathaAdminOrShopOwner(getUserDoc(), request.resource.data.shopId)
-        );
+        isValidKathaCustomer(request.resource.data, kathaCustomerId) &&
+        kathaCanWriteForShop(request.resource.data.shopId);
       allow update: if isValidId(kathaCustomerId) && isSignedIn() &&
         isValidKathaCustomer(request.resource.data, kathaCustomerId) &&
         request.resource.data.shopId == resource.data.shopId &&
         request.resource.data.kathaCustomerId == resource.data.kathaCustomerId &&
         request.resource.data.normalizedPhone == resource.data.normalizedPhone && (
-          isBootstrapAdmin() ||
-          isActiveKathaAdmin(getUserDoc()) ||
           (
-            isActiveKathaShopkeeper(getUserDoc(), resource.data.shopId) &&
+            kathaIsActiveShopkeeperInline(resource.data.shopId) &&
             request.resource.data.diff(resource.data).affectedKeys().hasOnly([
               'customerName',
               'nickname',
@@ -1623,23 +1707,23 @@ service cloud.firestore {
               'totalRecordsCount',
               'updatedAt'
             ])
-          )
+          ) ||
+          kathaIsActiveAdminInline()
         );
-      allow delete: if isValidId(kathaCustomerId) && isAdmin();
+      allow delete: if isValidId(kathaCustomerId) && kathaIsActiveAdminInline();
     }
 
     // KathaOpenLocks Collection (Atomic 1-OPEN-record-per-customer-per-shop lock)
     match /kathaOpenLocks/{lockId} {
       allow get: if isValidId(lockId) && isSignedIn() && (
         resource == null ||
-        isBootstrapAdmin() ||
+        kathaCanReadForShop(resource.data.shopId) ||
         (
           ('phone_number' in request.auth.token) &&
           request.auth.token.phone_number is string &&
           request.auth.token.phone_number.size() == 13 &&
           resource.data.lockId == (resource.data.shopId + '_kc_' + resource.data.shopId + '_' + request.auth.token.phone_number[3:13])
         ) ||
-        canReadKathaAsAdminOrShopOwner(getUserDoc(), resource.data.shopId) ||
         (
           userDocExists() &&
           ('phone' in getUserData()) &&
@@ -1651,51 +1735,39 @@ service cloud.firestore {
           )
         )
       );
-      allow list: if isSignedIn() && (
-        isBootstrapAdmin() ||
-        canReadKathaAsAdminOrShopOwner(getUserDoc(), resource.data.shopId)
-      );
+      allow list: if isSignedIn() && kathaCanReadForShop(resource.data.shopId);
       allow create: if isValidId(lockId) && isSignedIn() &&
-        isValidKathaOpenLock(request.resource.data, lockId) && (
-          isBootstrapAdmin() ||
-          isActiveKathaAdminOrShopOwner(getUserDoc(), request.resource.data.shopId)
-        );
+        isValidKathaOpenLock(request.resource.data, lockId) &&
+        kathaCanWriteForShop(request.resource.data.shopId);
       allow update: if false;
-      allow delete: if isValidId(lockId) && isSignedIn() && (
-        isBootstrapAdmin() ||
-        isActiveKathaAdminOrShopOwner(getUserDoc(), resource.data.shopId)
-      );
+      allow delete: if isValidId(lockId) && isSignedIn() && kathaCanWriteForShop(resource.data.shopId);
     }
 
     // KathaRecords Collection (Owning Shopkeeper + Admin + Verified-Linked Customer read-only)
     match /kathaRecords/{recordId} {
       allow get: if isValidId(recordId) && isSignedIn() && (
         resource == null ||
-        isBootstrapAdmin() ||
         (
           resource.data.registeredCustomerId == request.auth.uid &&
           (!('linkStatus' in resource.data) || resource.data.linkStatus in ['linked_registered', 'claimed_verified'])
         ) ||
-        canReadKathaAsAdminOrShopOwner(getUserDoc(), resource.data.shopId)
+        kathaCanReadForShop(resource.data.shopId)
       );
       allow list: if isSignedIn() && (
-        isBootstrapAdmin() ||
         (
           resource.data.registeredCustomerId == request.auth.uid &&
           (!('linkStatus' in resource.data) || resource.data.linkStatus in ['linked_registered', 'claimed_verified'])
         ) ||
-        canReadKathaAsAdminOrShopOwner(getUserDoc(), resource.data.shopId)
+        kathaCanReadForShop(resource.data.shopId)
       );
       allow create: if isValidId(recordId) && isSignedIn() &&
-        isValidKathaRecord(request.resource.data, recordId) &&
-        request.resource.data.status in ['open', 'partial', 'overdue'] && (
-          isBootstrapAdmin() ||
-          isActiveKathaAdminOrShopOwner(getUserDoc(), request.resource.data.shopId)
-        );
+        kathaCanWriteForShop(request.resource.data.shopId) &&
+        isValidKathaRecordCreateCore(request.resource.data, recordId) &&
+        isValidKathaRecordCreateMeta(request.resource.data);
       allow update: if isValidId(recordId) && isSignedIn() && (
         isBootstrapAdmin() ||
         (
-          isActiveKathaAdminOrShopOwner(getUserDoc(), resource.data.shopId) &&
+          kathaCanWriteForShop(resource.data.shopId) &&
           resource.data.status != 'closed' &&
           request.resource.data.shopId == resource.data.shopId &&
           request.resource.data.recordId == resource.data.recordId &&
@@ -1747,7 +1819,7 @@ service cloud.firestore {
           ])
         ) ||
         (
-          isActiveKathaAdmin(getUserDoc()) &&
+          isAdmin() && isNotBlocked() &&
           resource.data.status == 'closed' &&
           request.resource.data.shopId == resource.data.shopId &&
           request.resource.data.recordId == resource.data.recordId &&
@@ -1763,14 +1835,12 @@ service cloud.firestore {
     match /kathaPurchases/{purchaseId} {
       allow get: if isValidId(purchaseId) && isSignedIn() && (
         resource == null ||
-        isBootstrapAdmin() ||
-        canReadKathaAsAdminOrShopOwner(getUserDoc(), resource.data.shopId) ||
+        kathaCanReadForShop(resource.data.shopId) ||
         isLinkedCustomerOfKathaRecord(getKathaRecordDoc(resource.data.recordId))
       );
       allow list: if isSignedIn() && (
-        isBootstrapAdmin() ||
         (('registeredCustomerId' in resource.data) && resource.data.registeredCustomerId == request.auth.uid) ||
-        canReadKathaAsAdminOrShopOwner(getUserDoc(), resource.data.shopId) ||
+        kathaCanReadForShop(resource.data.shopId) ||
         (
           ('recordId' in resource.data) &&
           isValidId(resource.data.recordId) &&
@@ -1778,16 +1848,13 @@ service cloud.firestore {
         )
       );
       allow create: if isValidId(purchaseId) && isSignedIn() &&
-        isValidKathaPurchase(request.resource.data, purchaseId) && (
-          isBootstrapAdmin() ||
-          isActiveKathaAdminOrShopOwner(getUserDoc(), request.resource.data.shopId)
-        );
+        isValidKathaPurchase(request.resource.data, purchaseId) &&
+        kathaCanWriteForShop(request.resource.data.shopId);
       allow update: if isValidId(purchaseId) && isSignedIn() &&
         isValidKathaPurchase(request.resource.data, purchaseId) && (
-          isBootstrapAdmin() ||
-          isActiveKathaAdmin(getUserDoc()) ||
+          kathaIsActiveAdminInline() ||
           (
-            isActiveKathaShopkeeper(getUserDoc(), resource.data.shopId) &&
+            kathaIsActiveShopkeeperInline(resource.data.shopId) &&
             (!('registeredCustomerId' in resource.data) || resource.data.registeredCustomerId == '') &&
             request.resource.data.diff(resource.data).affectedKeys().hasOnly(['registeredCustomerId']) &&
             request.resource.data.registeredCustomerId == getKathaRecordDoc(resource.data.recordId).data.registeredCustomerId
@@ -1931,9 +1998,8 @@ service cloud.firestore {
     match /kathaAuditLogs/{logId} {
       allow get: if isValidId(logId) && isSignedIn() && (
         resource == null ||
-        isBootstrapAdmin() ||
         (('registeredCustomerId' in resource.data) && resource.data.registeredCustomerId == request.auth.uid) ||
-        canReadKathaAsAdminOrShopOwner(getUserDoc(), resource.data.shopId) ||
+        kathaCanReadForShop(resource.data.shopId) ||
         (
           ('recordId' in resource.data) &&
           isValidId(resource.data.recordId) &&
@@ -1941,9 +2007,8 @@ service cloud.firestore {
         )
       );
       allow list: if isSignedIn() && (
-        isBootstrapAdmin() ||
         (('registeredCustomerId' in resource.data) && resource.data.registeredCustomerId == request.auth.uid) ||
-        canReadKathaAsAdminOrShopOwner(getUserDoc(), resource.data.shopId) ||
+        kathaCanReadForShop(resource.data.shopId) ||
         (
           ('recordId' in resource.data) &&
           isValidId(resource.data.recordId) &&
@@ -1952,16 +2017,13 @@ service cloud.firestore {
       );
       allow create: if isValidId(logId) && isSignedIn() &&
         isValidKathaAuditLog(request.resource.data, logId) &&
-        request.resource.data.actorUid == request.auth.uid && (
-          isBootstrapAdmin() ||
-          isActiveKathaAdminOrShopOwner(getUserDoc(), request.resource.data.shopId)
-        );
+        request.resource.data.actorUid == request.auth.uid &&
+        kathaCanWriteForShop(request.resource.data.shopId);
       allow update: if isValidId(logId) && isSignedIn() &&
         isValidKathaAuditLog(request.resource.data, logId) && (
-          isBootstrapAdmin() ||
-          isActiveKathaAdmin(getUserDoc()) ||
+          kathaIsActiveAdminInline() ||
           (
-            isActiveKathaShopkeeper(getUserDoc(), resource.data.shopId) &&
+            kathaIsActiveShopkeeperInline(resource.data.shopId) &&
             (!('registeredCustomerId' in resource.data) || resource.data.registeredCustomerId == '') &&
             ('recordId' in resource.data) &&
             isValidId(resource.data.recordId) &&
