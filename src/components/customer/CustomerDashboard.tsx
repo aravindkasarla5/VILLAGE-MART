@@ -65,6 +65,8 @@ import {
 import { auth, db, sendNotification, handleFirestoreError, OperationType } from "../../lib/firebase";
 import { useAuth } from "../../lib/AuthContext";
 import { useToast } from "../../lib/ToastContext";
+import { useI18n } from "../../i18n/I18nContext";
+import { registerCustomerCountOnce } from "../../lib/customerCountService";
 import { motion, AnimatePresence } from "motion/react";
 import { cn } from "../../lib/utils";
 import ProductImage from "../ProductImage";
@@ -155,6 +157,7 @@ function getCartStorage(): any[] {
 
 export default function CustomerDashboard() {
   const { user, profile } = useAuth();
+  const { t } = useI18n();
   const location = useLocation();
   const [cartCount, setCartCount] = useState(0);
 
@@ -179,11 +182,11 @@ export default function CustomerDashboard() {
   }, [location.pathname]);
 
   const mobileTabs = [
-    { label: "Shop", path: "/customer", icon: HomeIcon },
-    { label: "Saved", path: "/customer/saved", icon: Heart },
-    { label: "Cart", path: "/customer/cart", icon: ShoppingBag, badge: cartCount },
-    { label: "Orders", path: "/customer/orders", icon: ClipboardList },
-    { label: "Profile", path: "/customer/profile", icon: UserIcon, isProfile: true },
+    { label: t("tab.shop"), path: "/customer", icon: HomeIcon },
+    { label: t("tab.saved"), path: "/customer/saved", icon: Heart },
+    { label: t("tab.cart"), path: "/customer/cart", icon: ShoppingBag, badge: cartCount },
+    { label: t("tab.orders"), path: "/customer/orders", icon: ClipboardList },
+    { label: t("tab.profile"), path: "/customer/profile", icon: UserIcon, isProfile: true },
   ];
 
   const isHomePage = location.pathname === "/customer" || location.pathname === "/customer/";
@@ -276,13 +279,14 @@ function Browse() {
   const navigate = useNavigate();
   const { user, profile } = useAuth();
   const { showToast } = useToast();
+  const { t } = useI18n();
   const requireLogin = (e?: React.SyntheticEvent) => {
     if (user) return false;
     if (e) {
       e.preventDefault();
       e.stopPropagation();
     }
-    showToast("Please sign in to access VillageMart", "info");
+    showToast(t("cust.signInToContinue"), "info");
     navigate("/login");
     return true;
   };
@@ -627,13 +631,13 @@ function Browse() {
 
         <div className="hidden lg:flex items-center gap-5 text-xs font-medium text-stone-600 pr-4 border-r border-stone-200/80 shrink-0">
           <Link to={user ? "/customer/orders" : "/login"} className="hover:text-zinc-950 transition-colors whitespace-nowrap">
-            My Orders
+            {t("nav.myOrders")}
           </Link>
           <Link to={user ? "/customer/payments" : "/login"} className="hover:text-zinc-950 transition-colors whitespace-nowrap">
-            Payments
+            {t("nav.payments")}
           </Link>
           <Link to={user ? "/customer/saved" : "/login"} className="hover:text-zinc-950 transition-colors whitespace-nowrap">
-            Saved Items
+            {t("nav.savedItems")}
           </Link>
         </div>
 
@@ -642,17 +646,17 @@ function Browse() {
         <Link
           to={user ? "/customer/profile" : "/login"}
           className="group flex items-center gap-2 pl-1.5 pr-2.5 py-1.5 rounded-xl bg-stone-100/75 hover:bg-orange-50/90 transition-colors min-w-0 shrink-0 max-w-[148px] sm:max-w-[240px]"
-          title={user ? "Update delivery address" : "Sign in to shop"}
+          title={user ? t("cust.deliveryAddress") : t("cust.loginToShop")}
         >
           <span className="w-7 h-7 rounded-lg bg-gradient-to-br from-orange-500 to-orange-600 text-white flex items-center justify-center shrink-0 shadow-xs shadow-orange-600/25 group-hover:scale-105 transition-transform">
             {user ? <MapPin size={14} /> : <Lock size={13} />}
           </span>
           <div className="min-w-0 text-left">
             <p className="text-[9px] sm:text-[10px] font-medium text-stone-500 leading-none truncate">
-              {user ? "Deliver to" : "Member access"}
+              {user ? t("cust.deliverTo") : t("cust.memberAccess")}
             </p>
             <p className="text-xs sm:text-[13px] font-semibold text-zinc-950 capitalize truncate mt-0.5 leading-tight">
-              {user ? primaryAddress || "Add address" : "Login to shop"}
+              {user ? primaryAddress || t("cust.addAddress") : t("cust.loginToShop")}
             </p>
           </div>
           <ChevronRight
@@ -675,13 +679,13 @@ function Browse() {
           <div className="absolute inset-0 bg-gradient-to-t from-[#151412] via-[#151412]/25 to-transparent lg:bg-gradient-to-r lg:from-[#151412] lg:via-transparent lg:to-transparent" />
           <div className="hidden lg:flex absolute bottom-6 left-6 right-6 items-end justify-between gap-4 bg-zinc-950/75 backdrop-blur-md border border-white/10 rounded-2xl px-4 py-3.5">
             <div>
-              <p className="text-[11px] font-medium text-amber-300">Morning Harvest Selection</p>
+              <p className="text-[11px] font-medium text-amber-300">{t("cust.morningHarvest")}</p>
               <p className="text-sm font-semibold text-white mt-0.5">
-                Handpicked daily from local village stores
+                {t("cust.morningHarvestSub")}
               </p>
             </div>
             <span className="text-xs font-mono font-semibold text-zinc-200 tabular-nums shrink-0">
-              {catalogProducts.length} items
+              {catalogProducts.length} {t("common.items")}
             </span>
           </div>
         </div>
@@ -689,22 +693,22 @@ function Browse() {
         {/* Left Editorial Content & Integrated Search */}
         <div className="lg:col-span-7 lg:order-1 p-6 sm:p-8 lg:p-11 flex flex-col justify-center space-y-5">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-amber-300/95">
-            <span>VillageMart Market</span>
+            <span>{t("cust.marketLabel")}</span>
             <span aria-hidden="true">·</span>
-            <span>Free Local Delivery</span>
+            <span>{t("cust.freeLocalDelivery")}</span>
             <span aria-hidden="true">·</span>
-            <span>Online UPI & COD</span>
+            <span>{t("cust.onlineUpiCod")}</span>
           </div>
 
           <h1
             className="text-3xl sm:text-4xl lg:text-[2.85rem] font-bold tracking-tight text-white leading-[1.08] max-w-xl"
             style={{ textWrap: "balance" as any }}
           >
-            Fresh from your village, delivered straight home.
+            {t("cust.heroTitle")}
           </h1>
 
           <p className="text-zinc-300 text-sm sm:text-base max-w-lg leading-relaxed">
-            Shop farm-fresh produce, aromatic grains, pure dairy, and daily kitchen staples directly from trusted neighborhood shopkeepers.
+            {t("cust.heroSubtitle")}
           </p>
 
           {/* Elevated Search Bar */}
@@ -713,7 +717,7 @@ function Browse() {
               <Search className="ml-3 text-zinc-400 shrink-0" size={18} />
               <input
                 type="text"
-                placeholder="Search rice, tomatoes, milk, shops..."
+                placeholder={t("cust.searchPlaceholder")}
                 className="w-full px-3 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 bg-transparent outline-none min-w-0"
                 value={search}
                 readOnly={!user}
@@ -733,7 +737,7 @@ function Browse() {
                   type="button"
                   onClick={() => setSearch("")}
                   className="p-2 text-zinc-400 hover:text-zinc-800 shrink-0"
-                  aria-label="Clear search"
+                  aria-label={t("cust.clearSearch")}
                 >
                   <X size={16} />
                 </button>
@@ -747,14 +751,14 @@ function Browse() {
                   }}
                   className="px-4 py-2 bg-zinc-900 text-white hover:bg-orange-600 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
                 >
-                  Explore
+                  {t("cust.explore")}
                 </button>
               )}
             </div>
 
             {/* Quiet Quick-Search Suggestions */}
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-zinc-400">
-              <span>Popular:</span>
+              <span>{t("cust.popular")}</span>
               {quickSearchTerms.map((term) => (
                 <button
                   key={term}
@@ -1576,6 +1580,7 @@ function ProductDetailModal({
 }: any) {
   const { user, profile } = useAuth();
   const { showToast } = useToast();
+  const { t } = useI18n();
   const [qty, setQty] = useState(1);
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState("");
@@ -1880,13 +1885,13 @@ function ProductDetailModal({
                   )}
                 >
                   {prodAvail.isShopClosed ? (
-                    <span>Shop Closed</span>
+                    <span>{t("cust.shopClosed")}</span>
                   ) : !prodAvail.purchasable ? (
                     <span className="truncate">{prodAvail.buttonLabel}</span>
                   ) : (
                     <>
                       <ShoppingBag size={16} className="hidden sm:block shrink-0 text-amber-300" />
-                      <span>Add to Cart</span>
+                      <span>{t("cust.addToCart")}</span>
                       <span aria-hidden="true" className="text-white/35">
                         ·
                       </span>
@@ -2060,6 +2065,7 @@ function ProductDetailModal({
 function SavedProducts() {
   const { user, profile } = useAuth();
   const { showToast } = useToast();
+  const { t } = useI18n();
   const [products, setProducts] = useState<any[]>([]);
   const [shops, setShops] = useState<any[]>([]);
   const [cart, setCart] = useState<any[]>(getCartStorage());
@@ -2162,8 +2168,8 @@ function SavedProducts() {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-3xl font-bold text-zinc-900">Saved Items</h1>
-        <p className="text-sm text-stone-500 mt-1">Your favorite village groceries for quick reordering.</p>
+        <h1 className="text-3xl font-bold text-zinc-900">{t("cust.savedTitle")}</h1>
+        <p className="text-sm text-stone-500 mt-1">{t("cust.savedSub")}</p>
       </div>
 
       {savedItems.length === 0 ? (
@@ -2171,7 +2177,7 @@ function SavedProducts() {
           <div className="w-12 h-12 rounded-2xl bg-stone-100 text-stone-400 flex items-center justify-center mx-auto">
             <Heart size={22} />
           </div>
-          <h3 className="text-lg font-bold text-zinc-900">No saved items yet</h3>
+          <h3 className="text-lg font-bold text-zinc-900">{t("cust.noSaved")}</h3>
           <p className="text-sm text-stone-500">Tap the heart icon on any product to save it here.</p>
           <Link
             to="/customer"
@@ -2354,6 +2360,7 @@ function SavedProducts() {
 function Cart() {
   const { user } = useAuth();
   const { showToast } = useToast();
+  const { t } = useI18n();
   const [items, setItems] = useState<any[]>(getCartStorage());
   const [liveShops, setLiveShops] = useState<Record<string, any>>({});
   const [liveProducts, setLiveProducts] = useState<Record<string, any>>({});
@@ -2749,19 +2756,19 @@ function Cart() {
         <div className="relative z-10 p-6 sm:p-8 flex flex-col sm:flex-row sm:items-end justify-between gap-5">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-amber-300/95">
-              <span>VillageMart Basket</span>
+              <span>{t("cust.basketTitle")}</span>
               <span aria-hidden="true">·</span>
               <span className="tabular-nums">
-                {totalUnits} {totalUnits === 1 ? "item" : "items"}
+                {totalUnits} {totalUnits === 1 ? t("common.item") : t("common.items")}
               </span>
               <span aria-hidden="true">·</span>
-              <span>Free Village Delivery</span>
+              <span>{t("cust.freeLocalDelivery")}</span>
             </div>
             <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-white">
-              Your Basket
+              {t("cust.yourBasket")}
             </h1>
             <p className="text-sm text-zinc-300 max-w-lg">
-              Review your handpicked village groceries before completing instant online or doorstep checkout.
+              {t("cust.basketSub")}
             </p>
           </div>
 
@@ -5138,6 +5145,7 @@ const TRACK_STEPS = ["pending", "accepted", "shipped", "delivered"];
 function Orders() {
   const { user, profile } = useAuth();
   const { showToast } = useToast();
+  const { t } = useI18n();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const focusedOrderId = (searchParams.get("orderId") || "").trim();
@@ -5652,17 +5660,17 @@ function Orders() {
         <div className="relative z-10 p-6 sm:p-8 lg:p-10 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
           <div className="space-y-2.5 max-w-2xl">
             <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-amber-300/95">
-              <span>VillageMart Orders</span>
+              <span>{t("cust.myOrdersTitle")}</span>
               <span aria-hidden="true">·</span>
-              <span>Live Delivery Tracking</span>
+              <span>{t("cust.liveTracking")}</span>
               <span aria-hidden="true">·</span>
-              <span>Instant Digital Receipts</span>
+              <span>{t("cust.instantReceipts")}</span>
             </div>
             <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-white">
-              My Orders
+              {t("nav.myOrders")}
             </h1>
             <p className="text-sm text-zinc-300 leading-relaxed max-w-xl">
-              Follow every basket from your neighborhood shopkeeper to your doorstep, settle pending payments online, and reorder favorites in one tap.
+              {t("cust.ordersSub")}
             </p>
           </div>
 
@@ -6765,6 +6773,7 @@ function Profile() {
         },
         { merge: true }
       );
+      await registerCustomerCountOnce(user);
     }
   };
 

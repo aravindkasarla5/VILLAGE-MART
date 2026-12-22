@@ -32,6 +32,7 @@ import {
   buildSupportStatusCustomerPayload,
   buildWalletCreditedCustomerPayload,
   buildWalletRefundCustomerPayload,
+  countActiveRegisteredCustomersAsServer,
   deactivateOtherUsersWithTokenHashInFirestore,
   dispatchPushNotification,
   dispatchPushToAdmins,
@@ -4513,6 +4514,45 @@ STRICT RULES:
     makeHashClaimDocId,
     computeAuthoritativeShopTotal,
   });
+
+  // Platform-wide registered customers count (strictly read-only numeric aggregate for Shop Owners)
+  let cachedCustomerCount: { value: number; expiresAtMs: number } | null = null;
+  app.get(
+    "/api/shopkeeper/registered-customers-count",
+    createRateLimiter("shopkeeper-customer-count", 40, 60_000),
+    async (req: Request, res: Response) => {
+      const authUser = await verifyFirebaseBearerToken(req);
+      if (!authUser) {
+        res.status(401).json({ error: "Authentication required." });
+        return;
+      }
+
+      try {
+        const callerDoc = await fetchFirestoreDocument("users", authUser.uid, authUser.idToken);
+        if (!callerDoc || callerDoc.isBlocked === true || callerDoc.role !== "shopkeeper") {
+          res.status(403).json({ error: "Only authorized Shop Owners can access this statistic." });
+          return;
+        }
+
+        const nowMs = Date.now();
+        if (cachedCustomerCount && cachedCustomerCount.expiresAtMs > nowMs) {
+          res.json({ ok: true, count: cachedCustomerCount.value, source: "server" });
+          return;
+        }
+
+        const serverCount = await countActiveRegisteredCustomersAsServer();
+        if (serverCount === null) {
+          res.json({ ok: true, count: null, source: "fallback_required" });
+          return;
+        }
+
+        cachedCustomerCount = { value: serverCount, expiresAtMs: nowMs + 10_000 };
+        res.json({ ok: true, count: serverCount, source: "server" });
+      } catch {
+        res.status(500).json({ error: "Unable to retrieve registered customer count." });
+      }
+    }
+  );
 
   // Register Shop-Isolated Digital Katha / Customer Credit Ledger routes
   registerKathaRoutes(app, {

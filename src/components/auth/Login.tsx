@@ -23,6 +23,8 @@ import {
 } from "lucide-react";
 import { useToast } from "../../lib/ToastContext";
 import { consumePostLoginRedirect } from "../../lib/pushNotificationService";
+import { registerCustomerCountOnce } from "../../lib/customerCountService";
+import { useI18n } from "../../i18n/I18nContext";
 
 export default function Login() {
   const [mode, setMode] = useState<"signin" | "forgot">("signin");
@@ -38,13 +40,14 @@ export default function Login() {
 
   const navigate = useNavigate();
   const { showToast } = useToast();
+  const { t } = useI18n();
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
     const trimmedEmail = email.trim();
     if (!trimmedEmail || !password) {
-      setError("Please enter both your email address and password.");
+      setError(t("err.required"));
       return;
     }
 
@@ -58,13 +61,13 @@ export default function Login() {
         err.code === "auth/wrong-password" ||
         err.code === "auth/invalid-credential"
       ) {
-        setError("Invalid email or password. Please check your details and try again.");
+        setError(t("err.invalidCredentials"));
       } else if (err.code === "auth/invalid-email") {
-        setError("Please enter a valid email address.");
+        setError(t("err.invalidEmail"));
       } else if (err.code === "auth/too-many-requests") {
-        setError("Too many failed attempts. Please wait a moment or reset your password.");
+        setError(t("err.tooManyRequests"));
       } else {
-        setError("Unable to sign in right now. Please try again.");
+        setError(t("err.generic"));
       }
     } finally {
       setSubmitting(false);
@@ -91,6 +94,7 @@ export default function Login() {
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
+        await registerCustomerCountOnce(user);
       }
       navigate(consumePostLoginRedirect() || "/");
     } catch (err: any) {
@@ -180,7 +184,7 @@ export default function Login() {
                 VillageMart
               </p>
               <p className="text-xs text-amber-300/90 mt-1">
-                Neighborhood Grocery Marketplace
+                {t("auth.marketplaceSub")}
               </p>
             </div>
           </div>
@@ -188,16 +192,16 @@ export default function Login() {
           <div className="relative z-10 space-y-6 my-8">
             <div className="space-y-3">
               <p className="text-xs font-semibold text-amber-300 tracking-wide">
-                Trusted Village Commerce
+                {t("auth.trustedCommerce")}
               </p>
               <h2
                 className="text-3xl font-bold text-white leading-tight [text-wrap:balance]"
                 style={{ fontFamily: "'Fraunces', Georgia, serif" }}
               >
-                Fresh daily harvests and neighborhood essentials, always within reach.
+                {t("auth.loginHeroTitle")}
               </h2>
               <p className="text-sm text-stone-300 leading-relaxed">
-                Sign in to shop from verified village stores, track live deliveries, or manage your own shop inventory and customer orders.
+                {t("auth.loginHeroDesc")}
               </p>
             </div>
 
@@ -209,16 +213,16 @@ export default function Login() {
                 >
                   100%
                 </p>
-                <p className="text-xs text-stone-300 mt-0.5">Local Stores</p>
+                <p className="text-xs text-stone-300 mt-0.5">{t("auth.localStores")}</p>
               </div>
               <div>
                 <p
                   className="text-xl font-bold text-white tabular-nums"
                   style={{ fontFamily: "'Fraunces', Georgia, serif" }}
                 >
-                  Live
+                  {t("auth.sameDay")}
                 </p>
-                <p className="text-xs text-stone-300 mt-0.5">Order Tracking</p>
+                <p className="text-xs text-stone-300 mt-0.5">{t("auth.delivery")}</p>
               </div>
               <div>
                 <p
@@ -227,17 +231,17 @@ export default function Login() {
                 >
                   UPI & COD
                 </p>
-                <p className="text-xs text-stone-300 mt-0.5">Easy Checkout</p>
+                <p className="text-xs text-stone-300 mt-0.5">{t("cust.checkout")}</p>
               </div>
             </div>
           </div>
 
           <div className="relative z-10 text-xs text-stone-400 flex items-center gap-2">
-            <span>Customers</span>
+            <span>{t("auth.roleCustomer")}</span>
             <span aria-hidden="true">·</span>
-            <span>Shopkeepers</span>
+            <span>{t("auth.roleShopkeeper")}</span>
             <span aria-hidden="true">·</span>
-            <span>Direct Village Delivery</span>
+            <span>{t("nav.freshLocalDelivery")}</span>
           </div>
         </div>
 
@@ -263,27 +267,17 @@ export default function Login() {
                     <KeyRound size={14} className="shrink-0" />
                   )}
                   <span>
-                    {mode === "signin" ? "VillageMart Account" : "Account Recovery"}
+                    {mode === "signin" ? t("auth.accountBadge") : t("auth.recoveryBadge")}
                   </span>
                 </div>
-                <span className="text-xs text-stone-400">Secure Sign In</span>
+                <span className="text-xs text-stone-400">{t("auth.signInBtn")}</span>
               </div>
 
               <h1
                 className="text-3xl sm:text-[36px] font-bold tracking-tight leading-[1.1] text-white [text-wrap:balance]"
                 style={{ fontFamily: "'Fraunces', Georgia, serif" }}
               >
-                {mode === "signin" ? (
-                  <>
-                    <span className="text-white">Welcome </span>
-                    <span className="text-amber-300">Back</span>
-                  </>
-                ) : (
-                  <>
-                    <span className="text-white">Reset </span>
-                    <span className="text-amber-300">Password</span>
-                  </>
-                )}
+                {mode === "signin" ? t("auth.welcomeBack") : t("auth.forgotTitle")}
               </h1>
 
               <div
@@ -292,9 +286,7 @@ export default function Login() {
               />
 
               <p className="mt-3 text-sm text-stone-300 leading-relaxed max-w-md">
-                {mode === "signin"
-                  ? "Access your VillageMart account to browse local shops, track orders, or manage your store."
-                  : "Enter your registered email address and we will send you a secure password reset link."}
+                {mode === "signin" ? t("auth.signInDesc") : t("auth.forgotDesc")}
               </p>
             </div>
           </div>
@@ -345,14 +337,14 @@ export default function Login() {
                         d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
                       />
                     </svg>
-                    <span>Continue with Google</span>
+                    <span>{t("auth.continueGoogle")}</span>
                   </button>
 
                   {/* Hairline Divider */}
                   <div className="flex items-center gap-3.5 my-5">
                     <div className="h-px flex-1 bg-stone-200" />
                     <span className="text-xs font-medium text-stone-400 whitespace-nowrap">
-                      or continue with email
+                      {t("auth.orEmail")}
                     </span>
                     <div className="h-px flex-1 bg-stone-200" />
                   </div>
@@ -364,7 +356,7 @@ export default function Login() {
                         htmlFor="login-email"
                         className="block text-xs font-semibold text-stone-700 mb-1.5"
                       >
-                        Email Address
+                        {t("auth.emailLabel")}
                       </label>
                       <div className="relative group">
                         <Mail
@@ -390,14 +382,14 @@ export default function Login() {
                           htmlFor="login-password"
                           className="block text-xs font-semibold text-stone-700"
                         >
-                          Password
+                          {t("auth.passwordLabel")}
                         </label>
                         <button
                           type="button"
                           onClick={openForgotPassword}
                           className="text-xs font-semibold text-orange-600 hover:text-orange-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 rounded px-1 py-0.5 transition-colors whitespace-nowrap"
                         >
-                          Forgot Password?
+                          {t("auth.forgotLink")}
                         </button>
                       </div>
                       <div className="relative group">
@@ -410,7 +402,7 @@ export default function Login() {
                           type={showPassword ? "text" : "password"}
                           autoComplete="current-password"
                           className="w-full min-h-[48px] pl-10 pr-12 py-3 bg-[#faf9f6] rounded-2xl border-[1.5px] border-stone-200/95 text-stone-900 placeholder:text-stone-400 focus:border-stone-900 focus:bg-white focus:ring-4 focus:ring-amber-400/15 outline-none transition-all text-sm"
-                          placeholder="Enter your password"
+                          placeholder="••••••••"
                           value={password}
                           onChange={(e) => setPassword(e.target.value)}
                           required
@@ -418,9 +410,9 @@ export default function Login() {
                         <button
                           type="button"
                           onClick={() => setShowPassword((prev) => !prev)}
-                          aria-label={showPassword ? "Hide password" : "Show password"}
+                          aria-label={showPassword ? t("auth.hidePassword") : t("auth.showPassword")}
                           aria-pressed={showPassword}
-                          title={showPassword ? "Hide password" : "Show password"}
+                          title={showPassword ? t("auth.hidePassword") : t("auth.showPassword")}
                           className="absolute right-1.5 top-1/2 -translate-y-1/2 w-10 h-10 rounded-xl flex items-center justify-center text-stone-500 hover:text-stone-900 hover:bg-stone-200/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 transition-colors"
                         >
                           {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
@@ -436,11 +428,11 @@ export default function Login() {
                       {submitting ? (
                         <>
                           <Loader2 size={16} className="animate-spin" />
-                          <span>Signing in...</span>
+                          <span>{t("auth.signingIn")}</span>
                         </>
                       ) : (
                         <>
-                          <span>Sign In</span>
+                          <span>{t("auth.signInBtn")}</span>
                           <ArrowRight size={16} />
                         </>
                       )}
@@ -475,12 +467,10 @@ export default function Login() {
                         />
                         <div className="min-w-0">
                           <h2 className="text-sm font-bold text-emerald-950">
-                            Reset link sent
+                            {t("auth.resetLinkSentTitle")}
                           </h2>
                           <p className="text-xs text-emerald-800 leading-relaxed mt-1">
-                            We sent password recovery instructions to{" "}
-                            <span className="font-semibold break-all">{resetSentTo}</span>.
-                            Check your inbox or spam folder to set a new password.
+                            {t("auth.resetLinkSentDesc", { email: resetSentTo })}
                           </p>
                         </div>
                       </div>
@@ -491,7 +481,7 @@ export default function Login() {
                           className="min-h-[44px] px-5 py-2.5 bg-[#151412] text-white rounded-xl text-xs font-semibold hover:bg-orange-600 transition-colors inline-flex items-center gap-2"
                         >
                           <ArrowLeft size={14} />
-                          <span>Return to Sign In</span>
+                          <span>{t("auth.backToSignIn")}</span>
                         </button>
                         <button
                           type="button"
@@ -499,7 +489,7 @@ export default function Login() {
                           onClick={() => setResetSentTo("")}
                           className="min-h-[44px] px-4 py-2.5 bg-white border border-emerald-300 text-emerald-900 rounded-xl text-xs font-semibold hover:bg-emerald-100/60 transition-colors"
                         >
-                          Use Another Email
+                          {t("common.retry")}
                         </button>
                       </div>
                     </div>
@@ -510,7 +500,7 @@ export default function Login() {
                           htmlFor="reset-email"
                           className="block text-xs font-semibold text-stone-700 mb-1.5"
                         >
-                          Registered Email Address
+                          {t("auth.registeredEmailLabel")}
                         </label>
                         <div className="relative group">
                           <Mail
@@ -538,11 +528,11 @@ export default function Login() {
                         {submitting ? (
                           <>
                             <Loader2 size={16} className="animate-spin" />
-                            <span>Sending Reset Link...</span>
+                            <span>{t("auth.sendingResetLink")}</span>
                           </>
                         ) : (
                           <>
-                            <span>Send Reset Link</span>
+                            <span>{t("auth.sendResetLink")}</span>
                             <ArrowRight size={16} />
                           </>
                         )}
@@ -554,7 +544,7 @@ export default function Login() {
                         className="w-full min-h-[44px] py-2.5 px-4 rounded-xl text-xs font-semibold text-stone-600 hover:text-stone-950 hover:bg-[#faf9f6] transition-colors inline-flex items-center justify-center gap-1.5"
                       >
                         <ArrowLeft size={14} />
-                        <span>Back to Sign In</span>
+                        <span>{t("auth.backToSignIn")}</span>
                       </button>
                     </form>
                   )}
@@ -564,12 +554,12 @@ export default function Login() {
 
             {/* Footer Sign Up Link */}
             <div className="mt-7 pt-5 border-t border-stone-200/80 flex items-center justify-between gap-3 text-sm">
-              <span className="text-stone-500">Don&apos;t have an account?</span>
+              <span className="text-stone-500">{t("auth.noAccount")}</span>
               <Link
                 to="/signup"
                 className="text-orange-600 font-semibold hover:text-orange-700 hover:underline inline-flex items-center gap-1 whitespace-nowrap"
               >
-                <span>Sign Up</span>
+                <span>{t("auth.createAccountBtn")}</span>
                 <ArrowRight size={14} />
               </Link>
             </div>

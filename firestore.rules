@@ -2493,5 +2493,54 @@ service cloud.firestore {
       allow create, update: if isValidId(settingId) && isSignedIn() && isActiveSupportAdmin(getUserDoc());
       allow delete: if false;
     }
+
+    // Platform-wide aggregate numeric metrics (ZERO PII; read-only for active Shop Owners)
+    match /platformMetrics/{metricId} {
+      allow get: if metricId == 'registeredCustomers' && isSignedIn() && (
+        isAdmin() ||
+        (isShopkeeper() && isNotBlocked())
+      );
+      allow list: if false;
+      allow create: if metricId == 'registeredCustomers' && isSignedIn() &&
+        request.resource.data.keys().hasOnly(['totalCustomers', 'updatedAt']) &&
+        request.resource.data.totalCustomers is int &&
+        request.resource.data.totalCustomers >= 0 && (
+          isAdmin() ||
+          (
+            isCustomer() &&
+            isNotBlocked() &&
+            request.resource.data.totalCustomers == 1 &&
+            !exists(/databases/$(database)/documents/registeredCustomerMarkers/$(request.auth.uid)) &&
+            existsAfter(/databases/$(database)/documents/registeredCustomerMarkers/$(request.auth.uid))
+          )
+        );
+      allow update: if metricId == 'registeredCustomers' && isSignedIn() &&
+        request.resource.data.keys().hasOnly(['totalCustomers', 'updatedAt']) &&
+        request.resource.data.totalCustomers is int &&
+        request.resource.data.totalCustomers >= 0 && (
+          isAdmin() ||
+          (
+            isCustomer() &&
+            isNotBlocked() &&
+            request.resource.data.totalCustomers == resource.data.totalCustomers + 1 &&
+            !exists(/databases/$(database)/documents/registeredCustomerMarkers/$(request.auth.uid)) &&
+            existsAfter(/databases/$(database)/documents/registeredCustomerMarkers/$(request.auth.uid))
+          )
+        );
+      allow delete: if false;
+    }
+
+    // Minimal zero-PII idempotency marker so each customer is counted at most once
+    match /registeredCustomerMarkers/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        isCustomer() &&
+        isNotBlocked() &&
+        request.resource.data.keys().hasOnly(['active', 'countedAt']) &&
+        request.resource.data.active == true;
+      allow update, delete: if false;
+    }
   }
 }

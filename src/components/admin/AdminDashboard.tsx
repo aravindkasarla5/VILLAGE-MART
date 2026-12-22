@@ -35,6 +35,7 @@ import {
 import { db, sendNotification } from "../../lib/firebase";
 import { useAuth } from "../../lib/AuthContext";
 import { useToast } from "../../lib/ToastContext";
+import { useI18n } from "../../i18n/I18nContext";
 import { cn } from "../../lib/utils";
 import NotificationsView from "../NotificationsView";
 import PaymentHistory from "../PaymentHistory";
@@ -43,10 +44,15 @@ import AdminMembershipsPanel from "./AdminMembershipsPanel";
 import AdminKathaPanel from "./AdminKathaPanel";
 import AdminSupportPanel from "../support/AdminSupportPanel";
 import { getShopAvailabilitySummary } from "../../lib/shopAvailabilityService";
+import {
+  adjustRegisteredCustomersCountAsAdmin,
+  reconcileRegisteredCustomersCountAsAdmin,
+} from "../../lib/customerCountService";
 import { triggerShopPushEvent } from "../../lib/pushNotificationService";
 
 export default function AdminDashboard() {
   const location = useLocation();
+  const { t } = useI18n();
   const [pendingShopCount, setPendingShopCount] = useState(0);
 
   useEffect(() => {
@@ -60,22 +66,22 @@ export default function AdminDashboard() {
   }, []);
 
   const navItems = [
-    { name: "Users", shortName: "Users", path: "/admin", icon: Users },
+    { name: t("nav.users"), shortName: t("tab.users"), path: "/admin", icon: Users },
     {
-      name: "Shop Approvals",
-      shortName: "Shops",
+      name: t("nav.shopApprovals"),
+      shortName: t("tab.shops"),
       path: "/admin/shops",
       icon: ShieldCheck,
       badge: pendingShopCount,
     },
-    { name: "Categories", shortName: "Categories", path: "/admin/categories", icon: Tags },
-    { name: "Memberships", shortName: "Members", path: "/admin/memberships", icon: Award },
-    { name: "Digital Katha", shortName: "Katha", path: "/admin/katha", icon: BookOpenCheck },
-    { name: "Payments", shortName: "Payments", path: "/admin/payments", icon: CreditCard },
-    { name: "Wallets & Referrals", shortName: "Wallets", path: "/admin/wallets", icon: Wallet },
-    { name: "Analytics", shortName: "Analytics", path: "/admin/analytics", icon: BarChart3 },
-    { name: "Customer Support", shortName: "Support", path: "/admin/support", icon: Headphones },
-    { name: "Notifications", shortName: "Alerts", path: "/admin/notifications", icon: Bell },
+    { name: t("nav.categories"), shortName: t("tab.categories"), path: "/admin/categories", icon: Tags },
+    { name: t("nav.memberships"), shortName: t("tab.members"), path: "/admin/memberships", icon: Award },
+    { name: t("nav.digitalKatha"), shortName: t("tab.katha"), path: "/admin/katha", icon: BookOpenCheck },
+    { name: t("nav.payments"), shortName: t("tab.payments"), path: "/admin/payments", icon: CreditCard },
+    { name: t("nav.walletsReferrals"), shortName: t("tab.wallets"), path: "/admin/wallets", icon: Wallet },
+    { name: t("nav.analytics"), shortName: t("tab.analytics"), path: "/admin/analytics", icon: BarChart3 },
+    { name: t("nav.customerSupport"), shortName: t("tab.support"), path: "/admin/support", icon: Headphones },
+    { name: t("nav.notifications"), shortName: t("tab.alerts"), path: "/admin/notifications", icon: Bell },
   ];
 
   const mobileTabs = navItems.slice(0, 5);
@@ -90,13 +96,13 @@ export default function AdminDashboard() {
           </div>
           <div className="min-w-0">
             <p className="text-[10px] uppercase tracking-[0.14em] text-amber-300 font-semibold">
-              Platform Control
+              {t("admin.platformControl")}
             </p>
             <p
               className="text-sm font-semibold text-white truncate"
               style={{ fontFamily: "'Fraunces', Georgia, serif" }}
             >
-              Admin Console
+              {t("admin.adminConsole")}
             </p>
           </div>
         </div>
@@ -193,6 +199,7 @@ export default function AdminDashboard() {
 
 function UserManagement() {
   const { showToast } = useToast();
+  const { t } = useI18n();
   const [users, setUsers] = useState<any[]>([]);
   const [shops, setShops] = useState<any[]>([]);
   const [orders, setOrders] = useState<any[]>([]);
@@ -209,6 +216,7 @@ function UserManagement() {
     const u3 = onSnapshot(query(collection(db, "orders"), limit(200)), (snap) => {
       setOrders(snap.docs.map((d) => ({ id: d.id, ...d.data() } as any)));
     });
+    void reconcileRegisteredCustomersCountAsAdmin();
     return () => {
       u1();
       u2();
@@ -240,14 +248,25 @@ function UserManagement() {
       isBlocked: next,
       updatedAt: serverTimestamp(),
     });
+    if (u.role === "customer") {
+      void adjustRegisteredCustomersCountAsAdmin(next ? -1 : 1);
+    }
     showToast(next ? `Blocked ${u.name}` : `Unblocked ${u.name}`, "info");
   };
 
   const changeRole = async (u: any, nextRole: string) => {
+    const prevRole = u.role;
     await updateDoc(doc(db, "users", u.id), {
       role: nextRole,
       updatedAt: serverTimestamp(),
     });
+    if (!u.isBlocked && prevRole !== nextRole) {
+      if (prevRole === "customer") {
+        void adjustRegisteredCustomersCountAsAdmin(-1);
+      } else if (nextRole === "customer") {
+        void adjustRegisteredCustomersCountAsAdmin(1);
+      }
+    }
     showToast(`Updated ${u.name} to ${nextRole}`);
   };
 
@@ -263,16 +282,16 @@ function UserManagement() {
             <div className="space-y-1.5">
               <div className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.16em] text-amber-300 font-semibold">
                 <ShieldCheck size={13} />
-                <span>VillageMart Administration</span>
+                <span>{t("admin.bannerBadge")}</span>
               </div>
               <h1
                 className="text-3xl sm:text-4xl font-semibold tracking-tight text-white"
                 style={{ fontFamily: "'Fraunces', Georgia, serif" }}
               >
-                Admin Dashboard
+                {t("admin.dashboardTitle")}
               </h1>
               <p className="text-xs sm:text-sm text-stone-300">
-                Manage platform accounts, verify village shops, and oversee live marketplace volume.
+                {t("admin.dashboardDesc")}
               </p>
             </div>
 
@@ -283,14 +302,16 @@ function UserManagement() {
               >
                 <Store size={14} />
                 <span>
-                  {pendingShops > 0 ? `Review ${pendingShops} Pending` : "Shop Approvals"}
+                  {pendingShops > 0
+                    ? t("admin.reviewPending", { count: pendingShops })
+                    : t("admin.shopApprovals")}
                 </span>
               </Link>
               <Link
                 to="/admin/analytics"
                 className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-semibold transition-colors whitespace-nowrap"
               >
-                Analytics
+                {t("admin.analytics")}
               </Link>
             </div>
           </div>
@@ -298,7 +319,7 @@ function UserManagement() {
           <div className="pt-4 border-t border-white/10 grid grid-cols-2 sm:grid-cols-4 gap-4">
             <div className="min-w-0">
               <p className="text-[10px] sm:text-[11px] uppercase tracking-[0.12em] text-stone-400">
-                Accounts
+                {t("admin.accounts")}
               </p>
               <p
                 className="text-xl sm:text-2xl font-semibold text-white tabular-nums mt-0.5"
@@ -309,7 +330,7 @@ function UserManagement() {
             </div>
             <div className="min-w-0 sm:border-l sm:border-white/10 sm:pl-4">
               <p className="text-[10px] sm:text-[11px] uppercase tracking-[0.12em] text-stone-400">
-                Verified Shops
+                {t("admin.verifiedShops")}
               </p>
               <p
                 className="text-xl sm:text-2xl font-semibold text-amber-300 tabular-nums mt-0.5"
@@ -320,7 +341,7 @@ function UserManagement() {
             </div>
             <div className="min-w-0 sm:border-l sm:border-white/10 sm:pl-4">
               <p className="text-[10px] sm:text-[11px] uppercase tracking-[0.12em] text-stone-400">
-                Total Orders
+                {t("admin.totalOrders")}
               </p>
               <p
                 className="text-xl sm:text-2xl font-semibold text-white tabular-nums mt-0.5"
@@ -331,7 +352,7 @@ function UserManagement() {
             </div>
             <div className="min-w-0 sm:border-l sm:border-white/10 sm:pl-4">
               <p className="text-[10px] sm:text-[11px] uppercase tracking-[0.12em] text-stone-400">
-                Platform GMV
+                {t("admin.platformGmv")}
               </p>
               <p
                 className="text-xl sm:text-2xl font-semibold text-emerald-400 tabular-nums mt-0.5 truncate"
@@ -348,26 +369,26 @@ function UserManagement() {
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {[
           {
-            label: "Shop Approvals",
-            sub: pendingShops > 0 ? `${pendingShops} awaiting review` : "All verified",
+            label: t("admin.shopApprovals"),
+            sub: pendingShops > 0 ? t("admin.awaitingReview", { count: pendingShops }) : t("admin.allVerified"),
             to: "/admin/shops",
             icon: Store,
           },
           {
-            label: "Categories",
-            sub: "Store departments",
+            label: t("nav.categories"),
+            sub: t("admin.storeDepartments"),
             to: "/admin/categories",
             icon: Tags,
           },
           {
-            label: "Payment Ledger",
-            sub: "All platform receipts",
+            label: t("shop.paymentLedger"),
+            sub: t("admin.allReceipts"),
             to: "/admin/payments",
             icon: IndianRupee,
           },
           {
-            label: "Analytics",
-            sub: "Growth & order health",
+            label: t("admin.analytics"),
+            sub: t("admin.growthHealth"),
             to: "/admin/analytics",
             icon: BarChart3,
           },
@@ -375,7 +396,7 @@ function UserManagement() {
           const Icon = item.icon;
           return (
             <Link
-              key={item.label}
+              key={item.to}
               to={item.to}
               className="group bg-white rounded-2xl border border-stone-200/90 hover:border-stone-400 p-3.5 sm:p-4 flex items-center justify-between gap-2.5 transition-all shadow-[0_8px_24px_-18px_rgba(24,24,27,0.14)]"
             >
@@ -407,10 +428,10 @@ function UserManagement() {
               className="text-lg font-semibold text-stone-900"
               style={{ fontFamily: "'Fraunces', Georgia, serif" }}
             >
-              User Directory
+              {t("admin.userDirectory")}
             </h2>
             <p className="text-xs text-stone-500 tabular-nums mt-0.5">
-              {filtered.length} of {users.length} registered accounts
+              {filtered.length} / {users.length}
             </p>
           </div>
           <div className="flex items-center gap-2.5">
@@ -418,7 +439,7 @@ function UserManagement() {
               <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
               <input
                 type="text"
-                placeholder="Search users..."
+                placeholder={t("admin.searchUsers")}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="w-full sm:w-52 pl-9 pr-3 py-2 bg-white border border-stone-200 rounded-xl text-xs sm:text-sm outline-none focus:border-orange-500"
@@ -429,10 +450,10 @@ function UserManagement() {
               onChange={(e) => setRoleFilter(e.target.value)}
               className="px-3 py-2 bg-white border border-stone-200 rounded-xl text-xs sm:text-sm font-medium outline-none"
             >
-              <option value="all">All Roles</option>
-              <option value="customer">Customers</option>
-              <option value="shopkeeper">Shopkeepers</option>
-              <option value="admin">Admins</option>
+              <option value="all">{t("admin.allRoles")}</option>
+              <option value="customer">{t("admin.customers")}</option>
+              <option value="shopkeeper">{t("admin.shopkeepers")}</option>
+              <option value="admin">{t("admin.admins")}</option>
             </select>
           </div>
         </div>
@@ -454,7 +475,7 @@ function UserManagement() {
                     u.isBlocked ? "text-red-600" : "text-emerald-700"
                   )}
                 >
-                  {u.isBlocked ? "Blocked" : "Active"}
+                  {u.isBlocked ? t("admin.blocked") : t("common.active")}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2.5">
@@ -463,9 +484,9 @@ function UserManagement() {
                   onChange={(e) => changeRole(u, e.target.value)}
                   className="px-3 py-1.5 bg-[#faf9f6] border border-stone-200 rounded-xl text-xs font-semibold capitalize outline-none"
                 >
-                  <option value="customer">customer</option>
-                  <option value="shopkeeper">shopkeeper</option>
-                  <option value="admin">admin</option>
+                  <option value="customer">{t("auth.roleCustomer")}</option>
+                  <option value="shopkeeper">{t("auth.roleShopkeeper")}</option>
+                  <option value="admin">{t("admin.admins")}</option>
                 </select>
                 <button
                   type="button"
@@ -477,7 +498,7 @@ function UserManagement() {
                       : "border-red-200 text-red-600 hover:bg-red-50"
                   )}
                 >
-                  {u.isBlocked ? "Unblock" : "Block"}
+                  {u.isBlocked ? t("admin.unblock") : t("admin.block")}
                 </button>
               </div>
             </div>
@@ -489,10 +510,10 @@ function UserManagement() {
           <table className="w-full text-left text-sm">
             <thead className="bg-stone-50/70 text-stone-500 text-xs font-semibold border-b border-stone-100">
               <tr>
-                <th className="px-6 py-3.5">Member</th>
-                <th className="px-6 py-3.5">Role</th>
-                <th className="px-6 py-3.5">Status</th>
-                <th className="px-6 py-3.5 text-right">Action</th>
+                <th className="px-6 py-3.5">{t("admin.member")}</th>
+                <th className="px-6 py-3.5">{t("admin.role")}</th>
+                <th className="px-6 py-3.5">{t("common.status")}</th>
+                <th className="px-6 py-3.5 text-right">{t("admin.action")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-stone-100">

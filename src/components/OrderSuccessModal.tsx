@@ -2,6 +2,7 @@ import React, { useEffect } from "react";
 import { motion } from "motion/react";
 import { ArrowRight, CheckCircle2, Clock, ShieldCheck, ShoppingBag } from "lucide-react";
 import { formatPaymentMethodLabel } from "../lib/paymentUtils";
+import { useI18n } from "../i18n/I18nContext";
 
 export interface OrderConfirmationSummary {
   orderId: string;
@@ -36,6 +37,7 @@ export default function OrderSuccessModal({
   onViewOrder,
   onContinueShopping,
 }: OrderSuccessModalProps) {
+  const { t } = useI18n();
   const shortOrderId = `#${String(summary.orderId || "").slice(-6).toUpperCase()}`;
   const methodLabel = formatPaymentMethodLabel(summary.paymentMethod, summary.paymentChannel);
 
@@ -45,34 +47,34 @@ export default function OrderSuccessModal({
   const isCod = summary.paymentMethod === "cod";
 
   const paymentHeadline = isQr
-    ? "Payment Proof Submitted!"
+    ? t("pay.proofSubmitted")
     : isWallet
-    ? "Paid via Smart Wallet!"
+    ? t("pay.paidWallet")
     : isOnline
-    ? "Payment Successful"
+    ? t("cust.paymentSuccess")
     : isCod
-    ? "Cash on Delivery – Confirmed"
-    : "Pay Later (Khata) – Confirmed";
+    ? t("pay.codConfirmed")
+    : t("pay.laterConfirmed");
 
   const paymentStatusBadge = isQr
-    ? "Pending Verification"
+    ? t("pay.pendingVerification")
     : isWallet
-    ? "Smart Wallet Paid"
+    ? t("status.wallet")
     : isOnline
-    ? "Payment Successful"
+    ? t("cust.paymentSuccess")
     : isCod
-    ? "Order Confirmed (COD)"
-    : "Recorded on Khata";
+    ? t("status.cod")
+    : t("status.katha");
 
   const paymentSubcopy = isQr
-    ? "Your payment is awaiting verification by the shop owner."
+    ? t("pay.awaitingVerificationSub")
     : isWallet
-    ? "Deducted atomically from your VillageMart Smart Wallet with a permanent ledger receipt."
+    ? t("pay.walletSub")
     : isOnline
-    ? "Your online payment was verified and your receipt is saved."
+    ? t("pay.onlineSub")
     : isCod
-    ? "Pay in cash when your order is delivered."
-    : "Your order has been added to your village khata ledger.";
+    ? t("pay.codSub")
+    : t("pay.kathaSub");
 
   useEffect(() => {
     const prevOverflow = document.body.style.overflow;
@@ -177,14 +179,14 @@ export default function OrderSuccessModal({
               className="text-xl sm:text-[26px] font-bold text-white leading-tight"
               style={{ fontFamily: "'Fraunces', Georgia, serif" }}
             >
-              Order Placed Successfully!
+              {t("cust.orderSuccess")}
             </h2>
             <p className="text-[11px] sm:text-xs text-stone-300">
-              Thank you for shopping with Village Mart.
+              {t("pay.thankYou")}
             </p>
             <p className="text-xs sm:text-sm font-mono font-bold text-amber-300 pt-0.5">
-              Order ID: {shortOrderId}
-              {summary.orderCount > 1 ? ` (+${summary.orderCount - 1} more)` : ""}
+              {t("pay.orderId")}: {shortOrderId}
+              {summary.orderCount > 1 ? ` (+${summary.orderCount - 1})` : ""}
             </p>
           </motion.div>
         </div>
@@ -212,7 +214,7 @@ export default function OrderSuccessModal({
           {/* Compact Receipt Summary Table */}
           <div className="rounded-2xl bg-[#faf9f6] border border-stone-200/90 divide-y divide-stone-200/75 text-xs">
             <div className="px-3.5 py-2.5 sm:px-4 flex items-center justify-between gap-3">
-              <span className="text-stone-500">Order Amount</span>
+              <span className="text-stone-500">{t("pay.orderAmount")}</span>
               <span
                 className="text-sm sm:text-base font-bold text-stone-950 tabular-nums"
                 style={{ fontFamily: "'Fraunces', Georgia, serif" }}
@@ -221,11 +223,11 @@ export default function OrderSuccessModal({
               </span>
             </div>
             <div className="px-3.5 py-2.5 sm:px-4 flex items-center justify-between gap-3">
-              <span className="text-stone-500">Payment Method</span>
+              <span className="text-stone-500">{t("pay.paymentMethod")}</span>
               <span className="font-semibold text-stone-900 text-right">{methodLabel}</span>
             </div>
             <div className="px-3.5 py-2.5 sm:px-4 flex items-center justify-between gap-3">
-              <span className="text-stone-500">Payment Status</span>
+              <span className="text-stone-500">{t("pay.paymentStatus")}</span>
               <span
                 className={`font-bold text-right ${
                   isQr ? "text-amber-700" : "text-emerald-700"
@@ -236,7 +238,7 @@ export default function OrderSuccessModal({
             </div>
             {summary.transactionId && (
               <div className="px-3.5 py-2.5 sm:px-4 flex items-center justify-between gap-3">
-                <span className="text-stone-500 shrink-0">Reference / UTR</span>
+                <span className="text-stone-500 shrink-0">{t("pay.referenceUtr")}</span>
                 <span className="font-mono font-bold text-stone-900 truncate">
                   {summary.transactionId}
                 </span>
@@ -252,7 +254,7 @@ export default function OrderSuccessModal({
               className="w-full min-h-[44px] py-2.5 sm:py-3 px-4 bg-[#151412] hover:bg-orange-600 text-white rounded-2xl text-xs sm:text-sm font-semibold transition-colors inline-flex items-center justify-center gap-2 shadow-md cursor-pointer"
             >
               <ShoppingBag size={15} />
-              <span>View My Order</span>
+              <span>{t("cust.viewMyOrders")}</span>
               <ArrowRight size={14} />
             </button>
             <button
@@ -260,13 +262,13 @@ export default function OrderSuccessModal({
               onClick={onContinueShopping}
               className="w-full min-h-[40px] py-2 sm:py-2.5 px-4 bg-[#faf9f6] border border-stone-200 hover:border-stone-400 text-stone-800 rounded-2xl text-xs font-semibold transition-colors cursor-pointer"
             >
-              Continue Shopping
+              {t("cust.continueShopping")}
             </button>
           </div>
 
           <p className="text-center text-[10px] sm:text-[11px] text-stone-500 flex items-center justify-center gap-1.5">
             <ShieldCheck size={12} className="text-emerald-700 shrink-0" />
-            <span>Confirmed by VillageMart Order System</span>
+            <span>{t("pay.confirmedByVm")}</span>
           </p>
         </div>
       </motion.div>

@@ -488,6 +488,92 @@ export async function fetchFirestoreDocumentAsServer(
   }
 }
 
+/**
+ * Server-only aggregate count of active registered customer accounts using Firestore
+ * runAggregationQuery (COUNT). Reads zero PII (no names, emails, phones, or UIDs).
+ * Returns null if service account credentials are not configured in this environment.
+ */
+export async function countActiveRegisteredCustomersAsServer(): Promise<number | null> {
+  const creds = loadServiceAccountCredentials();
+  if (!creds) return null;
+  const accessToken = await getGoogleOAuthAccessToken(creds);
+  if (!accessToken) return null;
+
+  const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
+    creds.projectId
+  )}/databases/${encodeURIComponent(
+    publicConfig.firestoreDatabaseId
+  )}/documents:runAggregationQuery`;
+
+  const runCount = async (structuredQuery: Record<string, any>): Promise<number | null> => {
+    try {
+      const resp = await fetch(url, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          structuredAggregationQuery: {
+            aggregations: [{ alias: "cnt", count: {} }],
+            structuredQuery,
+          },
+        }),
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (!resp.ok) return null;
+      const rows = (await resp.json()) as Array<{
+        result?: { aggregateFields?: { cnt?: { integerValue?: string } } };
+      }>;
+      const raw = rows?.[0]?.result?.aggregateFields?.cnt?.integerValue;
+      const parsed = raw !== undefined ? Number(raw) : NaN;
+      return Number.isFinite(parsed) && parsed >= 0 ? Math.floor(parsed) : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const [totalCustomers, blockedCustomers] = await Promise.all([
+    runCount({
+      from: [{ collectionId: "users" }],
+      where: {
+        fieldFilter: {
+          field: { fieldPath: "role" },
+          op: "EQUAL",
+          value: { stringValue: "customer" },
+        },
+      },
+    }),
+    runCount({
+      from: [{ collectionId: "users" }],
+      where: {
+        compositeFilter: {
+          op: "AND",
+          filters: [
+            {
+              fieldFilter: {
+                field: { fieldPath: "role" },
+                op: "EQUAL",
+                value: { stringValue: "customer" },
+              },
+            },
+            {
+              fieldFilter: {
+                field: { fieldPath: "isBlocked" },
+                op: "EQUAL",
+                value: { booleanValue: true },
+              },
+            },
+          ],
+        },
+      },
+    }),
+  ]);
+
+  if (totalCustomers === null || blockedCustomers === null) return null;
+  return Math.max(0, totalCustomers - blockedCustomers);
+}
+
 async function queryActiveAdminUserIds(
   accessToken: string,
   projectId: string

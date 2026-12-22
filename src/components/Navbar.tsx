@@ -12,6 +12,10 @@ import {
 import UserAvatar from "./UserAvatar";
 import { unregisterCurrentDevicePush, usePWAInstall } from "../lib/pushNotificationService";
 import { getShopAvailabilitySummary } from "../lib/shopAvailabilityService";
+import { useI18n } from "../i18n/I18nContext";
+import { LANGUAGE_OPTIONS } from "../i18n/types";
+import { useTheme } from "../theme/ThemeContext";
+import { useToast } from "../lib/ToastContext";
 import {
   Menu,
   X,
@@ -46,10 +50,15 @@ import {
   Share,
   PlusSquare,
   MoreVertical,
+  Globe,
+  Palette,
 } from "lucide-react";
 
 export default function Navbar() {
   const { user, profile, role } = useAuth();
+  const { language, setLanguage, t } = useI18n();
+  const { themeId, themes, setTheme } = useTheme();
+  const { showToast } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -291,97 +300,97 @@ export default function Navbar() {
   const drawerSections: DrawerSection[] = !user
     ? [
         {
-          title: "Quick Access",
+          title: t("nav.section.quickAccess"),
           items: [
-            { label: "Home", to: "/", icon: Home },
-            { label: "Sign In", to: "/login", icon: LogIn },
-            { label: "Create Account", to: "/signup", icon: UserPlus },
+            { label: t("nav.home"), to: "/", icon: Home },
+            { label: t("nav.signIn"), to: "/login", icon: LogIn },
+            { label: t("nav.createAccount"), to: "/signup", icon: UserPlus },
           ],
         },
       ]
     : role === "customer"
     ? [
         {
-          title: "Shop & Explore",
+          title: t("nav.section.shopExplore"),
           items: [
-            { label: "Shop Market", to: "/customer", icon: Home },
-            { label: "Combo Offers", to: "/customer/combos", icon: Layers },
-            { label: "Saved Items", to: "/customer/saved", icon: Heart },
-            { label: "Shopping Cart", to: "/customer/cart", icon: ShoppingCart, badge: cartCount },
+            { label: t("nav.shopMarket"), to: "/customer", icon: Home },
+            { label: t("nav.comboOffers"), to: "/customer/combos", icon: Layers },
+            { label: t("nav.savedItems"), to: "/customer/saved", icon: Heart },
+            { label: t("nav.shoppingCart"), to: "/customer/cart", icon: ShoppingCart, badge: cartCount },
           ],
         },
         {
-          title: "Orders & Account",
+          title: t("nav.section.ordersAccount"),
           items: [
-            { label: "My Orders", to: "/customer/orders", icon: ClipboardList },
-            { label: "My Digital Katha", to: "/customer/katha", icon: BookOpenCheck },
-            { label: "Payment History", to: "/customer/payments", icon: CreditCard },
-            { label: "Memberships", to: "/customer/memberships", icon: Award },
-            { label: "Refer & Earn", to: "/customer/referrals", icon: Gift },
+            { label: t("nav.myOrders"), to: "/customer/orders", icon: ClipboardList },
+            { label: t("nav.myDigitalKatha"), to: "/customer/katha", icon: BookOpenCheck },
+            { label: t("nav.paymentHistory"), to: "/customer/payments", icon: CreditCard },
+            { label: t("nav.memberships"), to: "/customer/memberships", icon: Award },
+            { label: t("nav.referEarn"), to: "/customer/referrals", icon: Gift },
           ],
         },
         {
-          title: "Help & Profile",
+          title: t("nav.section.helpProfile"),
           items: [
-            { label: "Customer Support", to: "/customer/support", icon: Headphones },
-            { label: "Notifications", to: "/customer/notifications", icon: Bell, badge: unreadCount },
-            { label: "My Profile", to: "/customer/profile", icon: User },
+            { label: t("nav.customerSupport"), to: "/customer/support", icon: Headphones },
+            { label: t("nav.notifications"), to: "/customer/notifications", icon: Bell, badge: unreadCount },
+            { label: t("nav.myProfile"), to: "/customer/profile", icon: User },
           ],
         },
       ]
     : role === "shopkeeper"
     ? [
         {
-          title: "Storefront",
+          title: t("nav.section.storefront"),
           items: [
-            { label: "Overview", to: "/shopkeeper", icon: LayoutDashboard },
-            { label: "Products", to: "/shopkeeper/products", icon: Package },
-            { label: "Combo Offers", to: "/shopkeeper/combos", icon: Layers },
-            { label: "Customer Orders", to: "/shopkeeper/orders", icon: ShoppingBag },
+            { label: t("nav.overview"), to: "/shopkeeper", icon: LayoutDashboard },
+            { label: t("nav.products"), to: "/shopkeeper/products", icon: Package },
+            { label: t("nav.comboOffers"), to: "/shopkeeper/combos", icon: Layers },
+            { label: t("nav.customerOrders"), to: "/shopkeeper/orders", icon: ShoppingBag },
           ],
         },
         {
-          title: "Business & Finance",
+          title: t("nav.section.businessFinance"),
           items: [
-            { label: "Digital Katha", to: "/shopkeeper/katha", icon: BookOpenCheck },
-            { label: "Payments", to: "/shopkeeper/payments", icon: CreditCard },
-            { label: "Memberships", to: "/shopkeeper/memberships", icon: Award },
-            { label: "Referrals", to: "/shopkeeper/referrals", icon: Gift },
+            { label: t("nav.digitalKatha"), to: "/shopkeeper/katha", icon: BookOpenCheck },
+            { label: t("nav.payments"), to: "/shopkeeper/payments", icon: CreditCard },
+            { label: t("nav.memberships"), to: "/shopkeeper/memberships", icon: Award },
+            { label: t("nav.referrals"), to: "/shopkeeper/referrals", icon: Gift },
           ],
         },
         {
-          title: "Manage & Support",
+          title: t("nav.section.manageSupport"),
           items: [
-            { label: "Customer Support", to: "/shopkeeper/support", icon: Headphones },
-            { label: "Notifications", to: "/shopkeeper/notifications", icon: Bell, badge: unreadCount },
-            { label: "Shop Profile", to: "/shopkeeper/profile", icon: Settings },
+            { label: t("nav.customerSupport"), to: "/shopkeeper/support", icon: Headphones },
+            { label: t("nav.notifications"), to: "/shopkeeper/notifications", icon: Bell, badge: unreadCount },
+            { label: t("nav.shopProfile"), to: "/shopkeeper/profile", icon: Settings },
           ],
         },
       ]
     : [
         {
-          title: "Management",
+          title: t("nav.section.management"),
           items: [
-            { label: "Users", to: "/admin", icon: Users },
-            { label: "Shop Approvals", to: "/admin/shops", icon: ShieldCheck },
-            { label: "Categories", to: "/admin/categories", icon: Tags },
-            { label: "Memberships", to: "/admin/memberships", icon: Award },
+            { label: t("nav.users"), to: "/admin", icon: Users },
+            { label: t("nav.shopApprovals"), to: "/admin/shops", icon: ShieldCheck },
+            { label: t("nav.categories"), to: "/admin/categories", icon: Tags },
+            { label: t("nav.memberships"), to: "/admin/memberships", icon: Award },
           ],
         },
         {
-          title: "Finance & Reports",
+          title: t("nav.section.financeReports"),
           items: [
-            { label: "Digital Katha", to: "/admin/katha", icon: BookOpenCheck },
-            { label: "Payments", to: "/admin/payments", icon: CreditCard },
-            { label: "Wallets & Referrals", to: "/admin/wallets", icon: Wallet },
-            { label: "Analytics", to: "/admin/analytics", icon: BarChart3 },
+            { label: t("nav.digitalKatha"), to: "/admin/katha", icon: BookOpenCheck },
+            { label: t("nav.payments"), to: "/admin/payments", icon: CreditCard },
+            { label: t("nav.walletsReferrals"), to: "/admin/wallets", icon: Wallet },
+            { label: t("nav.analytics"), to: "/admin/analytics", icon: BarChart3 },
           ],
         },
         {
-          title: "System",
+          title: t("nav.section.system"),
           items: [
-            { label: "Customer Support", to: "/admin/support", icon: Headphones },
-            { label: "Notifications", to: "/admin/notifications", icon: Bell, badge: unreadCount },
+            { label: t("nav.customerSupport"), to: "/admin/support", icon: Headphones },
+            { label: t("nav.notifications"), to: "/admin/notifications", icon: Bell, badge: unreadCount },
           ],
         },
       ];
@@ -410,7 +419,7 @@ export default function Navbar() {
             type="button"
             onClick={() => setMenuOpen((prev) => !prev)}
             className="w-10 h-10 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-100 text-zinc-800 flex items-center justify-center transition-colors shrink-0"
-            aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
+            aria-label={menuOpen ? t("nav.closeMenu") : t("nav.openMenu")}
             aria-expanded={menuOpen}
           >
             {menuOpen ? <X size={20} /> : <Menu size={20} />}
@@ -440,7 +449,7 @@ export default function Navbar() {
               <Link
                 to={notificationsPath}
                 className="relative w-10 h-10 rounded-xl hover:bg-zinc-100 text-zinc-800 hover:text-orange-600 flex items-center justify-center transition-colors"
-                aria-label="Notifications"
+                aria-label={t("nav.notifications")}
               >
                 <Bell size={20} />
                 {unreadCount > 0 && (
@@ -454,7 +463,7 @@ export default function Navbar() {
                 <Link
                   to={cartPath}
                   className="relative w-10 h-10 rounded-xl hover:bg-zinc-100 text-zinc-800 hover:text-orange-600 flex items-center justify-center transition-colors"
-                  aria-label="Shopping Cart"
+                  aria-label={t("nav.shoppingCart")}
                 >
                   <ShoppingCart size={20} />
                   {cartCount > 0 && (
@@ -471,7 +480,7 @@ export default function Navbar() {
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#151412] hover:bg-orange-600 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
             >
               <LogIn size={14} />
-              <span>Sign In</span>
+              <span>{t("nav.signIn")}</span>
             </Link>
           )}
         </div>
@@ -498,7 +507,7 @@ export default function Navbar() {
               exit={{ x: "-100%" }}
               transition={{ type: "tween", duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
               className="fixed top-0 left-0 bottom-0 w-[308px] sm:w-[330px] max-w-[88vw] bg-[#faf9f6] border-r border-stone-300/80 rounded-r-[28px] z-[70] flex flex-col shadow-[0_32px_80px_-18px_rgba(21,20,18,0.58)] overflow-hidden"
-              aria-label="Side navigation menu"
+              aria-label={t("nav.openMenu")}
             >
               {/* Obsidian Brand & Account Canopy */}
               <div className="relative bg-[#151412] text-white px-5 pt-5 pb-4 shrink-0 overflow-hidden">
@@ -530,12 +539,12 @@ export default function Navbar() {
                       </span>
                       <span className="block text-[10px] font-semibold uppercase tracking-[0.16em] text-amber-300/90 mt-0.5">
                         {!user
-                          ? "Local Marketplace"
+                          ? t("nav.localMarketplace")
                           : role === "shopkeeper"
-                          ? "Store Workspace"
+                          ? t("nav.storeWorkspace")
                           : role === "admin"
-                          ? "Platform Console"
-                          : "Customer Space"}
+                          ? t("nav.platformConsole")
+                          : t("nav.customerSpace")}
                       </span>
                     </div>
                   </Link>
@@ -544,7 +553,7 @@ export default function Navbar() {
                     type="button"
                     onClick={() => setMenuOpen(false)}
                     className="w-9 h-9 rounded-full bg-white/[0.08] hover:bg-white/20 border border-white/15 text-stone-200 hover:text-white flex items-center justify-center transition-all hover:rotate-90 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
-                    aria-label="Close navigation menu"
+                    aria-label={t("nav.closeMenu")}
                   >
                     <X size={17} />
                   </button>
@@ -594,15 +603,15 @@ export default function Navbar() {
                                     myShopSummary.isClosed ? "bg-rose-400" : "bg-emerald-400"
                                   }`}
                                 />
-                                <span>{myShopSummary.isClosed ? "Shop Closed" : "Shop Open"}</span>
+                                <span>{myShopSummary.isClosed ? t("nav.shopClosed") : t("nav.shopOpen")}</span>
                               </span>
                             ) : (
                               <span className="text-[11px] font-semibold text-amber-300 truncate">
                                 {role === "admin"
-                                  ? "Super Admin"
+                                  ? t("nav.superAdmin")
                                   : role === "shopkeeper"
-                                  ? "Shop Owner"
-                                  : "Customer Account"}
+                                  ? t("nav.shopOwner")
+                                  : t("nav.customerAccount")}
                               </span>
                             )}
                           </div>
@@ -629,10 +638,10 @@ export default function Navbar() {
                         >
                           <div className="min-w-0">
                             <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-                              Cart
+                              {t("nav.cart")}
                             </p>
                             <p className="text-xs font-bold text-white tabular-nums mt-0.5 truncate">
-                              {cartCount} {cartCount === 1 ? "item" : "items"}
+                              {cartCount} {cartCount === 1 ? t("common.item") : t("common.items")}
                             </p>
                           </div>
                           <ShoppingCart size={15} className="text-amber-300 shrink-0" />
@@ -645,11 +654,11 @@ export default function Navbar() {
                         >
                           <div className="min-w-0">
                             <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-                              Catalog
+                              {t("nav.catalog")}
                             </p>
                             <p className="text-xs font-bold text-white tabular-nums mt-0.5 truncate">
                               {shopProducts.length}{" "}
-                              {shopProducts.length === 1 ? "item" : "items"}
+                              {shopProducts.length === 1 ? t("common.item") : t("common.items")}
                             </p>
                           </div>
                           <Package size={15} className="text-amber-300 shrink-0" />
@@ -662,10 +671,10 @@ export default function Navbar() {
                         >
                           <div className="min-w-0">
                             <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-                              Pending
+                              {t("nav.pending")}
                             </p>
                             <p className="text-xs font-bold text-white tabular-nums mt-0.5 truncate">
-                              {pendingApprovalsCount} shops
+                              {pendingApprovalsCount} {t("common.shops")}
                             </p>
                           </div>
                           <ShieldCheck size={15} className="text-amber-300 shrink-0" />
@@ -679,14 +688,14 @@ export default function Navbar() {
                       >
                         <div className="min-w-0">
                           <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-                            Alerts
+                            {t("nav.alerts")}
                           </p>
                           <p
                             className={`text-xs font-bold tabular-nums mt-0.5 truncate ${
                               unreadCount > 0 ? "text-amber-300" : "text-white"
                             }`}
                           >
-                            {unreadCount} unread
+                            {unreadCount} {t("common.unread")}
                           </p>
                         </div>
                         <Bell
@@ -704,10 +713,10 @@ export default function Navbar() {
                       className="text-base font-bold text-white leading-snug"
                       style={{ fontFamily: "'Fraunces', Georgia, serif" }}
                     >
-                      Welcome to VillageMart
+                      {t("nav.welcomeTitle")}
                     </p>
                     <p className="text-xs text-stone-300 mt-1 leading-relaxed">
-                      Sign in to shop fresh village groceries or manage your local storefront.
+                      {t("nav.welcomeDesc")}
                     </p>
                   </div>
                 )}
@@ -794,11 +803,165 @@ export default function Navbar() {
                   </div>
                 ))}
 
+                {/* Language Settings inside existing Side Navigation Menu */}
+                <div className="space-y-1.5">
+                  <div className="px-2.5 pb-1 flex items-center gap-2">
+                    <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-stone-400 whitespace-nowrap">
+                      {t("lang.sectionTitle")}
+                    </span>
+                    <span aria-hidden="true" className="h-px flex-1 bg-stone-200/80" />
+                  </div>
+
+                  <div className="rounded-2xl border border-stone-200/90 bg-white p-2.5 space-y-2.5 shadow-[0_6px_18px_-14px_rgba(21,20,18,0.22)]">
+                    <div className="flex items-center gap-2.5 px-0.5">
+                      <span className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 bg-orange-50 border border-orange-200/75 text-orange-600">
+                        <Globe size={16} />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-[13px] font-semibold text-stone-900 leading-tight truncate">
+                          {t("lang.sectionTitle")}
+                        </p>
+                        <p className="text-[11px] text-stone-500 leading-tight truncate mt-0.5">
+                          {t("lang.subtitle")}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div
+                      role="group"
+                      aria-label={t("lang.sectionTitle")}
+                      className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#faf9f6] border border-stone-200/80"
+                    >
+                      {LANGUAGE_OPTIONS.map((opt) => {
+                        const isActive = language === opt.code;
+                        return (
+                          <button
+                            key={opt.code}
+                            type="button"
+                            aria-pressed={isActive}
+                            onClick={() => {
+                              if (language === opt.code) return;
+                              setLanguage(opt.code);
+                              showToast(
+                                t("lang.changed", { language: opt.nativeLabel }),
+                                "success"
+                              );
+                            }}
+                            className={`relative min-h-[38px] px-1.5 py-1.5 rounded-lg text-[12px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 ${
+                              isActive
+                                ? "text-white"
+                                : "text-stone-600 hover:text-stone-950 hover:bg-stone-200/45"
+                            }`}
+                          >
+                            {isActive && (
+                              <motion.span
+                                layoutId="vm-drawer-lang-pill"
+                                transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                                className="absolute inset-0 rounded-lg bg-[#151412] shadow-sm"
+                                aria-hidden="true"
+                              />
+                            )}
+                            <span className="relative z-10 block truncate">{opt.nativeLabel}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Appearance & Themes inside existing Side Navigation Menu */}
+                <div className="space-y-1.5">
+                  <div className="px-2.5 pb-1 flex items-center gap-2">
+                    <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-stone-400 whitespace-nowrap">
+                      {t("theme.sectionTitle")}
+                    </span>
+                    <span aria-hidden="true" className="h-px flex-1 bg-stone-200/80" />
+                  </div>
+
+                  <div className="rounded-2xl border border-stone-200/90 bg-white p-2.5 space-y-2.5 shadow-[0_6px_18px_-14px_rgba(21,20,18,0.22)]">
+                    <div className="flex items-center gap-2.5 px-0.5">
+                      <span className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 bg-orange-50 border border-orange-200/75 text-orange-600">
+                        <Palette size={16} />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-[13px] font-semibold text-stone-900 leading-tight truncate">
+                          {t("theme.sectionTitle")}
+                        </p>
+                        <p className="text-[11px] text-stone-500 leading-tight truncate mt-0.5">
+                          {t("theme.subtitle")}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div
+                      role="group"
+                      aria-label={t("theme.sectionTitle")}
+                      className="grid grid-cols-1 gap-1.5"
+                    >
+                      {themes.map((opt) => {
+                        const isActive = themeId === opt.id;
+                        const optName = t(opt.nameKey);
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            aria-pressed={isActive}
+                            onClick={() => {
+                              if (themeId === opt.id) return;
+                              setTheme(opt.id);
+                              showToast(
+                                t("theme.changed", { theme: optName }),
+                                "success"
+                              );
+                            }}
+                            className={`w-full flex items-center justify-between gap-2.5 p-2.5 rounded-xl border text-left transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 ${
+                              isActive
+                                ? "bg-[#faf9f6] border-[#151412] ring-1 ring-[#151412]/10 shadow-sm"
+                                : "bg-white border-stone-200/85 hover:bg-[#faf9f6] hover:border-stone-300"
+                            }`}
+                          >
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-[12.5px] font-semibold text-stone-900 truncate">
+                                  {optName}
+                                </span>
+                                {isActive && (
+                                  <span className="inline-flex items-center gap-0.5 text-[10px] font-bold uppercase tracking-[0.06em] px-1.5 py-0.5 rounded-md bg-[#151412] text-amber-300 shrink-0">
+                                    <CheckCircle2 size={10} />
+                                    {t("theme.active")}
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-[11px] text-stone-500 leading-snug truncate mt-0.5">
+                                {t(opt.descKey)}
+                              </p>
+                            </div>
+
+                            <span
+                              className="flex items-center shrink-0 -space-x-1.5"
+                              aria-label={opt.swatches.map((s) => s.label).join(", ")}
+                            >
+                              {opt.swatches.map((swatch) => (
+                                <span
+                                  key={swatch.hex}
+                                  title={`${swatch.label} (${swatch.hex})`}
+                                  className="w-5 h-5 rounded-full border-2 border-white shadow-sm"
+                                  style={{ backgroundColor: swatch.hex }}
+                                />
+                              ))}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+
                 {(!isInstalled || justInstalled) && (
                   <div className="space-y-1">
                     <div className="px-2.5 pb-1 flex items-center gap-2">
                       <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-stone-400 whitespace-nowrap">
-                        App
+                        {t("nav.section.app")}
                       </span>
                       <span aria-hidden="true" className="h-px flex-1 bg-stone-200/80" />
                     </div>
@@ -813,7 +976,7 @@ export default function Navbar() {
                             <span className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 bg-white border border-emerald-200 text-emerald-600">
                               <CheckCircle2 size={16} />
                             </span>
-                            <span className="truncate whitespace-nowrap">App Installed</span>
+                            <span className="truncate whitespace-nowrap">{t("nav.appInstalled")}</span>
                           </span>
                         </div>
                       ) : (
@@ -826,7 +989,7 @@ export default function Navbar() {
                             <span className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-colors bg-white border border-stone-200/85 text-stone-500 group-hover:border-orange-200 group-hover:bg-orange-50 group-hover:text-orange-600">
                               <Download size={16} />
                             </span>
-                            <span className="truncate whitespace-nowrap">Install App</span>
+                            <span className="truncate whitespace-nowrap">{t("nav.installApp")}</span>
                           </span>
                           <span className="flex items-center shrink-0 pr-0.5">
                             <ChevronRight
@@ -848,10 +1011,10 @@ export default function Navbar() {
                     <p className="text-[11px] font-bold text-stone-800 truncate">VillageMart</p>
                     <p className="text-[10px] text-stone-400 truncate">
                       {role === "shopkeeper"
-                        ? "Merchant Portal"
+                        ? t("nav.merchantPortal")
                         : role === "admin"
-                        ? "Admin Console"
-                        : "Fresh Local Market"}
+                        ? t("nav.adminConsole")
+                        : t("nav.freshLocalMarket")}
                     </p>
                   </div>
                   <button
@@ -860,13 +1023,13 @@ export default function Navbar() {
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-stone-200 bg-[#faf9f6] hover:bg-rose-600 hover:border-rose-600 text-stone-700 hover:text-white text-xs font-semibold transition-all shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-600"
                   >
                     <LogOut size={14} />
-                    <span>Sign Out</span>
+                    <span>{t("nav.signOut")}</span>
                   </button>
                 </div>
               ) : (
                 <div className="px-5 py-3.5 border-t border-stone-200/90 bg-white shrink-0 text-xs text-stone-500 flex items-center justify-between">
                   <span className="font-semibold text-stone-800">VillageMart</span>
-                  <span>Fresh Local Delivery</span>
+                  <span>{t("nav.freshLocalDelivery")}</span>
                 </div>
               )}
             </motion.aside>
@@ -908,14 +1071,14 @@ export default function Navbar() {
                     className="text-base font-bold truncate"
                     style={{ fontFamily: "'Fraunces', Georgia, serif" }}
                   >
-                    Install Village Mart
+                    {t("nav.installTitle")}
                   </h2>
                 </div>
                 <button
                   type="button"
                   onClick={() => setInstallGuideOpen(false)}
                   className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-stone-200 hover:text-white flex items-center justify-center transition-colors shrink-0"
-                  aria-label="Close install instructions"
+                  aria-label={t("common.close")}
                 >
                   <X size={15} />
                 </button>
@@ -925,40 +1088,39 @@ export default function Navbar() {
                 {isIOS ? (
                   <>
                     <p className="text-stone-600">
-                      To install Village Mart on your iPhone or iPad, add it to your Home Screen:
+                      {t("nav.installSubtitle")}
                     </p>
                     <ol className="space-y-2.5">
                       <li className="flex items-start gap-2.5">
                         <span className="w-6 h-6 rounded-full bg-stone-900 text-white text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
                           1
                         </span>
-                        <span>Open Village Mart in <strong>Safari</strong> (or Chrome on iOS).</span>
+                        <span className="flex flex-wrap items-center gap-1">
+                          {t("nav.installIos1")}
+                          <Share size={14} className="inline text-stone-500" />
+                        </span>
                       </li>
                       <li className="flex items-start gap-2.5">
                         <span className="w-6 h-6 rounded-full bg-stone-900 text-white text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
                           2
                         </span>
                         <span className="flex flex-wrap items-center gap-1">
-                          Tap the <strong>Share</strong> button
-                          <Share size={14} className="inline text-stone-500" />
-                          in the browser bar.
+                          {t("nav.installIos2")}
+                          <PlusSquare size={14} className="inline text-stone-500" />
                         </span>
                       </li>
                       <li className="flex items-start gap-2.5">
                         <span className="w-6 h-6 rounded-full bg-stone-900 text-white text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
                           3
                         </span>
-                        <span className="flex flex-wrap items-center gap-1">
-                          Scroll down and tap <strong>Add to Home Screen</strong>
-                          <PlusSquare size={14} className="inline text-stone-500" />, then tap <strong>Add</strong>.
-                        </span>
+                        <span>{t("nav.installIos3")}</span>
                       </li>
                     </ol>
                   </>
                 ) : (
                   <>
                     <p className="text-stone-600">
-                      Direct one-tap installation is not currently offered by this browser window. You can still install Village Mart manually:
+                      {t("nav.installSubtitle")}
                     </p>
                     <ul className="space-y-2.5">
                       <li className="flex items-start gap-2.5">
@@ -966,23 +1128,17 @@ export default function Navbar() {
                           1
                         </span>
                         <span className="flex flex-wrap items-center gap-1">
-                          Open your browser menu
+                          {t("nav.installOther1")}
                           <MoreVertical size={14} className="inline text-stone-500" />
-                          in <strong>Chrome</strong> or <strong>Edge</strong>.
                         </span>
                       </li>
                       <li className="flex items-start gap-2.5">
                         <span className="w-6 h-6 rounded-full bg-stone-900 text-white text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
                           2
                         </span>
-                        <span>
-                          Select <strong>Install app</strong>, <strong>Install Village Mart</strong>, or <strong>Add to Home screen</strong>.
-                        </span>
+                        <span>{t("nav.installOther2")}</span>
                       </li>
                     </ul>
-                    <p className="text-xs text-stone-500 pt-1">
-                      Note: Open Village Mart directly over HTTPS in Chrome, Edge, or Safari (not inside an embedded preview frame) for the native install option.
-                    </p>
                   </>
                 )}
               </div>
@@ -993,7 +1149,7 @@ export default function Navbar() {
                   onClick={() => setInstallGuideOpen(false)}
                   className="px-4 py-2 rounded-xl bg-[#151412] hover:bg-orange-600 text-white text-xs font-semibold transition-colors"
                 >
-                  Got it
+                  {t("nav.installGotIt")}
                 </button>
               </div>
             </motion.div>

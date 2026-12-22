@@ -1062,7 +1062,7 @@ export default function ShopkeeperKathaPanel() {
         <div
           className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full opacity-25"
           style={{
-            background: "radial-gradient(circle, rgba(245,158,11,0.55) 0%, rgba(21,20,18,0) 70%)",
+            background: "var(--vm-glow-accent)",
           }}
         />
         <div className="relative flex flex-col lg:flex-row lg:items-end justify-between gap-6">

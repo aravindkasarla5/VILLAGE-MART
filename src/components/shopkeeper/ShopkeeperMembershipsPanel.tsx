@@ -557,7 +557,7 @@ export default function ShopkeeperMembershipsPanel() {
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full opacity-25 blur-3xl"
-          style={{ background: "radial-gradient(circle, #10b981 0%, #f59e0b 45%, transparent 72%)" }}
+          style={{ background: "var(--vm-glow-membership)" }}
         />
 
         <div className="relative flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">

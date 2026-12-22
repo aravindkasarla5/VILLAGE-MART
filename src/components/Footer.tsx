@@ -14,6 +14,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { useToast } from "../lib/ToastContext";
+import { useI18n } from "../i18n/I18nContext";
 import { cn } from "../lib/utils";
 
 interface FooterProps {
@@ -76,28 +77,29 @@ const SOCIAL_LINKS = [
 const MARKET_HIGHLIGHTS = [
   {
     icon: Sparkles,
-    title: "Farm-Fresh Daily",
-    subtitle: "Picked each morning",
+    titleKey: "footer.h1Title",
+    subtitleKey: "footer.h1Sub",
   },
   {
     icon: Truck,
-    title: "Fast Local Dispatch",
-    subtitle: "7 AM – 9 PM daily",
+    titleKey: "footer.h2Title",
+    subtitleKey: "footer.h2Sub",
   },
   {
     icon: ShieldCheck,
-    title: "Trusted Merchants",
-    subtitle: "Verified village shops",
+    titleKey: "footer.h3Title",
+    subtitleKey: "footer.h3Sub",
   },
   {
     icon: Wallet,
-    title: "Flexible Payments",
-    subtitle: "UPI, Cards & COD",
+    titleKey: "footer.h4Title",
+    subtitleKey: "footer.h4Sub",
   },
 ];
 
 export default function Footer({ variant = "customer", className }: FooterProps) {
   const { showToast } = useToast();
+  const { t } = useI18n();
   const [email, setEmail] = useState("");
   const [subscribed, setSubscribed] = useState(false);
 
@@ -105,12 +107,12 @@ export default function Footer({ variant = "customer", className }: FooterProps)
     e.preventDefault();
     const trimmed = email.trim();
     if (!trimmed || !trimmed.includes("@")) {
-      showToast("Please enter a valid email address", "error");
+      showToast(t("err.invalidEmail"), "error");
       return;
     }
     setSubscribed(true);
     setEmail("");
-    showToast("Subscribed to weekly village harvest updates");
+    showToast(t("footer.subscribedBox"));
   };
 
   const scrollToTop = () => {
@@ -152,7 +154,7 @@ export default function Footer({ variant = "customer", className }: FooterProps)
             const Icon = item.icon;
             return (
               <div
-                key={item.title}
+                key={item.titleKey}
                 className="flex items-center gap-3 rounded-2xl bg-white/[0.035] border border-white/[0.08] px-3.5 py-3.5 sm:px-4 hover:border-amber-400/30 hover:bg-white/[0.05] transition-colors"
               >
                 <div className="w-9 h-9 rounded-xl bg-amber-400/10 text-amber-300 ring-1 ring-amber-300/20 flex items-center justify-center shrink-0">
@@ -160,10 +162,10 @@ export default function Footer({ variant = "customer", className }: FooterProps)
                 </div>
                 <div className="min-w-0">
                   <p className="text-xs sm:text-[13px] font-semibold text-white leading-tight truncate">
-                    {item.title}
+                    {t(item.titleKey)}
                   </p>
                   <p className="text-[11px] text-zinc-400 mt-0.5 truncate">
-                    {item.subtitle}
+                    {t(item.subtitleKey)}
                   </p>
                 </div>
               </div>
@@ -190,19 +192,19 @@ export default function Footer({ variant = "customer", className }: FooterProps)
                   VillageMart
                 </span>
                 <span className="block text-[10px] font-semibold uppercase tracking-[0.18em] text-amber-300/90 mt-1">
-                  Local Harvest Marketplace
+                  {t("footer.tagline")}
                 </span>
               </div>
             </Link>
 
             <p className="text-sm text-zinc-400 leading-relaxed max-w-sm">
-              Connecting village households directly with trusted neighborhood merchants for farm-fresh produce, grains, dairy, and everyday kitchen staples.
+              {t("footer.desc")}
             </p>
 
             {/* Social Media Tiles */}
             <div className="space-y-2.5 pt-1">
               <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-amber-300/90">
-                Follow our local market
+                {t("footer.followUs")}
               </p>
               <div className="flex flex-wrap items-center gap-2">
                 {SOCIAL_LINKS.map((social) => (
@@ -231,7 +233,7 @@ export default function Footer({ variant = "customer", className }: FooterProps)
                   className="text-sm font-bold text-white tracking-tight"
                   style={{ fontFamily: "var(--font-display)" }}
                 >
-                  Marketplace
+                  {t("footer.marketplace")}
                 </h3>
                 <div className="mt-1.5 h-[2px] w-7 rounded-full bg-orange-500" />
               </div>
@@ -240,27 +242,27 @@ export default function Footer({ variant = "customer", className }: FooterProps)
                   <>
                     <li>
                       <Link to="/customer" className={linkClass}>
-                        <span>Shop Home</span>
+                        <span>{t("footer.shopHome")}</span>
                       </Link>
                     </li>
                     <li>
                       <Link to="/customer/cart" className={linkClass}>
-                        <span>Your Basket</span>
+                        <span>{t("footer.yourBasket")}</span>
                       </Link>
                     </li>
                     <li>
                       <Link to="/customer/saved" className={linkClass}>
-                        <span>Saved Items</span>
+                        <span>{t("nav.savedItems")}</span>
                       </Link>
                     </li>
                     <li>
                       <Link to="/customer/orders" className={linkClass}>
-                        <span>My Orders</span>
+                        <span>{t("nav.myOrders")}</span>
                       </Link>
                     </li>
                     <li>
                       <Link to="/customer/payments" className={linkClass}>
-                        <span>Payment History</span>
+                        <span>{t("nav.paymentHistory")}</span>
                       </Link>
                     </li>
                   </>
@@ -268,22 +270,22 @@ export default function Footer({ variant = "customer", className }: FooterProps)
                   <>
                     <li>
                       <Link to="/login" className={linkClass}>
-                        <span>Fresh Market</span>
+                        <span>{t("footer.freshMarket")}</span>
                       </Link>
                     </li>
                     <li>
                       <Link to="/login" className={linkClass}>
-                        <span>My Orders</span>
+                        <span>{t("nav.myOrders")}</span>
                       </Link>
                     </li>
                     <li>
                       <Link to="/login" className={linkClass}>
-                        <span>Payment History</span>
+                        <span>{t("nav.paymentHistory")}</span>
                       </Link>
                     </li>
                     <li>
                       <Link to="/signup" className={linkClass}>
-                        <span>Create Account</span>
+                        <span>{t("nav.createAccount")}</span>
                       </Link>
                     </li>
                   </>
@@ -298,7 +300,7 @@ export default function Footer({ variant = "customer", className }: FooterProps)
                   className="text-sm font-bold text-white tracking-tight"
                   style={{ fontFamily: "var(--font-display)" }}
                 >
-                  Customer Care
+                  {t("footer.customerCare")}
                 </h3>
                 <div className="mt-1.5 h-[2px] w-7 rounded-full bg-amber-400" />
               </div>
@@ -307,22 +309,22 @@ export default function Footer({ variant = "customer", className }: FooterProps)
                   <>
                     <li>
                       <Link to="/customer/profile" className={linkClass}>
-                        <span>Account Profile</span>
+                        <span>{t("footer.accountProfile")}</span>
                       </Link>
                     </li>
                     <li>
                       <Link to="/customer/notifications" className={linkClass}>
-                        <span>Notifications</span>
+                        <span>{t("nav.notifications")}</span>
                       </Link>
                     </li>
                     <li>
                       <Link to="/customer/checkout" className={linkClass}>
-                        <span>Quick Checkout</span>
+                        <span>{t("footer.quickCheckout")}</span>
                       </Link>
                     </li>
                     <li>
                       <Link to="/customer/support" className={linkClass}>
-                        <span>Help Desk</span>
+                        <span>{t("footer.helpDesk")}</span>
                       </Link>
                     </li>
                   </>
@@ -330,17 +332,17 @@ export default function Footer({ variant = "customer", className }: FooterProps)
                   <>
                     <li>
                       <Link to="/login" className={linkClass}>
-                        <span>Sign In</span>
+                        <span>{t("nav.signIn")}</span>
                       </Link>
                     </li>
                     <li>
                       <Link to="/signup" className={linkClass}>
-                        <span>Register a Shop</span>
+                        <span>{t("footer.registerShop")}</span>
                       </Link>
                     </li>
                     <li>
                       <a href="mailto:support@villagemart.local" className={linkClass}>
-                        <span>Help Desk</span>
+                        <span>{t("footer.helpDesk")}</span>
                       </a>
                     </li>
                   </>
@@ -351,7 +353,7 @@ export default function Footer({ variant = "customer", className }: FooterProps)
                     onClick={scrollToTop}
                     className="inline-flex items-center gap-1.5 text-zinc-400 hover:text-amber-300 transition-colors"
                   >
-                    <span>Back to Top</span>
+                    <span>{t("footer.backToTop")}</span>
                     <ArrowUp size={13} />
                   </button>
                 </li>
@@ -365,23 +367,23 @@ export default function Footer({ variant = "customer", className }: FooterProps)
               <div className="space-y-1.5">
                 <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-amber-300">
                   <Sparkles size={12} />
-                  <span>Weekly Market Dispatch</span>
+                  <span>{t("footer.weeklyDispatch")}</span>
                 </span>
                 <h3
                   className="text-lg font-bold text-white leading-snug"
                   style={{ fontFamily: "var(--font-display)" }}
                 >
-                  Seasonal Harvest Notes
+                  {t("footer.seasonalNotes")}
                 </h3>
                 <p className="text-xs text-zinc-400 leading-relaxed">
-                  Get weekly alerts when fresh local harvests, farm dairy, and seasonal fruits arrive at nearby shops.
+                  {t("footer.seasonalDesc")}
                 </p>
               </div>
 
               {subscribed ? (
                 <div className="flex items-center gap-2.5 rounded-xl bg-emerald-500/10 border border-emerald-400/25 px-3.5 py-3 text-xs font-medium text-emerald-300">
                   <Check size={15} className="shrink-0" />
-                  <span>You are on the list for fresh village market updates.</span>
+                  <span>{t("footer.subscribedBox")}</span>
                 </div>
               ) : (
                 <form onSubmit={handleSubscribe} className="flex items-center gap-2">
@@ -389,15 +391,15 @@ export default function Footer({ variant = "customer", className }: FooterProps)
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="Enter your email"
-                    aria-label="Email for weekly harvest updates"
+                    placeholder={t("footer.emailPlaceholder")}
+                    aria-label={t("footer.emailPlaceholder")}
                     className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-[#151412]/80 border border-white/15 text-sm text-white placeholder:text-zinc-500 outline-none focus:border-orange-500 transition-colors"
                   />
                   <button
                     type="submit"
                     className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs font-semibold transition-all whitespace-nowrap shrink-0 shadow-md shadow-orange-600/25"
                   >
-                    <span>Join</span>
+                    <span>{t("footer.join")}</span>
                     <ArrowRight size={13} />
                   </button>
                 </form>
@@ -406,11 +408,11 @@ export default function Footer({ variant = "customer", className }: FooterProps)
               <div className="space-y-2 pt-2 border-t border-white/[0.08] text-xs text-zinc-400">
                 <div className="flex items-center gap-2.5">
                   <MapPin size={14} className="text-amber-300 shrink-0" />
-                  <span>Main Market Road, Village Center</span>
+                  <span>{t("footer.addressLine")}</span>
                 </div>
                 <div className="flex items-center gap-2.5">
                   <Clock size={14} className="text-amber-300 shrink-0" />
-                  <span>Daily Delivery · 7:00 AM – 9:00 PM</span>
+                  <span>{t("footer.deliveryHours")}</span>
                 </div>
                 <div className="flex items-center gap-2.5">
                   <Mail size={14} className="text-amber-300 shrink-0" />
@@ -430,30 +432,30 @@ export default function Footer({ variant = "customer", className }: FooterProps)
         <div className="pt-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 text-xs text-zinc-500">
           <p className="text-zinc-400">
             © {year}{" "}
-            <span className="font-semibold text-white">VillageMart</span>. Fresh
-            from your village, delivered straight home.
+            <span className="font-semibold text-white">VillageMart</span>.{" "}
+            {t("footer.copyrightTagline")}
           </p>
 
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <div className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-zinc-400">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
-              <span>UPI Instant</span>
+              <span>{t("footer.upiInstant")}</span>
               <span aria-hidden="true" className="text-white/20">·</span>
-              <span>Cards</span>
+              <span>{t("footer.cards")}</span>
               <span aria-hidden="true" className="text-white/20">·</span>
-              <span>Net Banking</span>
+              <span>{t("footer.netBanking")}</span>
               <span aria-hidden="true" className="text-white/20">·</span>
-              <span>Cash on Delivery</span>
+              <span>{t("status.cod")}</span>
             </div>
 
             <button
               type="button"
               onClick={scrollToTop}
-              aria-label="Scroll back to top"
+              aria-label={t("footer.backToTop")}
               className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white/[0.06] hover:bg-orange-600 border border-white/10 text-zinc-200 hover:text-white text-[11px] font-semibold transition-colors"
             >
               <ArrowUp size={12} />
-              <span>Top</span>
+              <span>{t("footer.top")}</span>
             </button>
           </div>
         </div>

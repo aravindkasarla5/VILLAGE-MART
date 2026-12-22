@@ -34,6 +34,8 @@ import {
   Award,
   BookOpenCheck,
   Headphones,
+  Users,
+  ListOrdered,
 } from "lucide-react";
 import {
   collection,
@@ -52,10 +54,12 @@ import {
 import { db, sendNotification } from "../../lib/firebase";
 import { useAuth } from "../../lib/AuthContext";
 import { useToast } from "../../lib/ToastContext";
+import { useI18n } from "../../i18n/I18nContext";
 import { motion } from "motion/react";
 import { cn } from "../../lib/utils";
 import ProductImage from "../ProductImage";
 import NotificationsView from "../NotificationsView";
+import { buildOrderQueue } from "../../lib/orderQueueUtils";
 import PaymentHistory from "../PaymentHistory";
 import ShopkeeperReferrals from "./ShopkeeperReferrals";
 import ShopkeeperCombos from "./ShopkeeperCombos";
@@ -72,6 +76,7 @@ import {
   updateShopAvailabilityStatus,
 } from "../../lib/shopAvailabilityService";
 import { triggerOrderPushEvent } from "../../lib/pushNotificationService";
+import { fetchServerRegisteredCustomersCount } from "../../lib/customerCountService";
 
 const PRODUCT_CATEGORIES = [
   "Vegetables",
@@ -86,6 +91,7 @@ const PRODUCT_CATEGORIES = [
 export default function ShopkeeperDashboard() {
   const location = useLocation();
   const { user } = useAuth();
+  const { t } = useI18n();
   const [pendingOrderCount, setPendingOrderCount] = useState(0);
   const [openSupportCount, setOpenSupportCount] = useState(0);
 
@@ -120,29 +126,29 @@ export default function ShopkeeperDashboard() {
   }, [user?.uid]);
 
   const navItems = [
-    { name: "Overview", shortName: "Overview", path: "/shopkeeper", icon: LayoutDashboard },
-    { name: "Products", shortName: "Products", path: "/shopkeeper/products", icon: Package },
-    { name: "Combo Offers", shortName: "Combos", path: "/shopkeeper/combos", icon: Layers },
+    { name: t("nav.overview"), shortName: t("tab.overview"), path: "/shopkeeper", icon: LayoutDashboard },
+    { name: t("nav.products"), shortName: t("tab.products"), path: "/shopkeeper/products", icon: Package },
+    { name: t("nav.comboOffers"), shortName: t("tab.combos"), path: "/shopkeeper/combos", icon: Layers },
     {
-      name: "Orders",
-      shortName: "Orders",
+      name: t("tab.orders"),
+      shortName: t("tab.orders"),
       path: "/shopkeeper/orders",
       icon: ShoppingBag,
       badge: pendingOrderCount,
     },
-    { name: "Payments", shortName: "Payments", path: "/shopkeeper/payments", icon: CreditCard },
-    { name: "Memberships", shortName: "Members", path: "/shopkeeper/memberships", icon: Award },
-    { name: "Digital Katha", shortName: "Katha", path: "/shopkeeper/katha", icon: BookOpenCheck },
-    { name: "Referrals", shortName: "Referrals", path: "/shopkeeper/referrals", icon: Gift },
+    { name: t("nav.payments"), shortName: t("tab.payments"), path: "/shopkeeper/payments", icon: CreditCard },
+    { name: t("nav.memberships"), shortName: t("tab.members"), path: "/shopkeeper/memberships", icon: Award },
+    { name: t("nav.digitalKatha"), shortName: t("tab.katha"), path: "/shopkeeper/katha", icon: BookOpenCheck },
+    { name: t("nav.referrals"), shortName: t("tab.referrals"), path: "/shopkeeper/referrals", icon: Gift },
     {
-      name: "Customer Support",
-      shortName: "Support",
+      name: t("nav.customerSupport"),
+      shortName: t("tab.support"),
       path: "/shopkeeper/support",
       icon: Headphones,
       badge: openSupportCount,
     },
-    { name: "Shop Profile", shortName: "Shop", path: "/shopkeeper/profile", icon: Settings },
-    { name: "Notifications", shortName: "Alerts", path: "/shopkeeper/notifications", icon: Bell },
+    { name: t("nav.shopProfile"), shortName: t("tab.shop"), path: "/shopkeeper/profile", icon: Settings },
+    { name: t("nav.notifications"), shortName: t("tab.alerts"), path: "/shopkeeper/notifications", icon: Bell },
   ];
 
   const mobileTabs = navItems.slice(0, 5);
@@ -160,13 +166,13 @@ export default function ShopkeeperDashboard() {
           </div>
           <div className="min-w-0">
             <p className="text-[10px] uppercase tracking-[0.14em] text-amber-300 font-semibold">
-              Store Admin
+              {t("shop.storeAdmin")}
             </p>
             <p
               className="text-sm font-semibold text-white truncate"
               style={{ fontFamily: "'Fraunces', Georgia, serif" }}
             >
-              Merchant Console
+              {t("shop.merchantConsole")}
             </p>
           </div>
         </div>
@@ -265,11 +271,15 @@ export default function ShopkeeperDashboard() {
 function Overview() {
   const { user, profile } = useAuth();
   const { showToast } = useToast();
+  const { t, formatCategory } = useI18n();
   const [products, setProducts] = useState<any[]>([]);
   const [orders, setOrders] = useState<any[]>([]);
   const [shop, setShop] = useState<any>(null);
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const [clockTick, setClockTick] = useState(() => Date.now());
+  const [registeredCustomersCount, setRegisteredCustomersCount] = useState<number | null>(null);
+  const [loadingCustomerCount, setLoadingCustomerCount] = useState(true);
+  const [customerCountError, setCustomerCountError] = useState(false);
 
   useEffect(() => {
     const timer = window.setInterval(() => setClockTick(Date.now()), 30_000);
@@ -278,6 +288,47 @@ function Overview() {
 
   useEffect(() => {
     if (!user) return;
+    let active = true;
+    setLoadingCustomerCount(true);
+    setCustomerCountError(false);
+
+    let unsubMetric: (() => void) | null = null;
+    let usingServerCount = false;
+
+    const startLiveMetricListener = () => {
+      unsubMetric = onSnapshot(
+        doc(db, "platformMetrics", "registeredCustomers"),
+        (snap) => {
+          if (!active || usingServerCount) return;
+          if (snap.exists()) {
+            const raw = Number(snap.data()?.totalCustomers ?? 0);
+            setRegisteredCustomersCount(Number.isFinite(raw) && raw >= 0 ? Math.floor(raw) : 0);
+          } else {
+            setRegisteredCustomersCount(0);
+          }
+          setCustomerCountError(false);
+          setLoadingCustomerCount(false);
+        },
+        () => {
+          if (!active || usingServerCount) return;
+          setCustomerCountError(true);
+          setLoadingCustomerCount(false);
+        }
+      );
+    };
+
+    void fetchServerRegisteredCustomersCount(user).then((res) => {
+      if (!active) return;
+      if (res.source === "server" && res.count !== null) {
+        usingServerCount = true;
+        setRegisteredCustomersCount(res.count);
+        setCustomerCountError(false);
+        setLoadingCustomerCount(false);
+      } else {
+        startLiveMetricListener();
+      }
+    });
+
     const unsubShop = onSnapshot(doc(db, "shops", user.uid), (snap) => {
       if (snap.exists()) setShop({ id: snap.id, ...snap.data() });
     });
@@ -295,6 +346,8 @@ function Overview() {
         )
     );
     return () => {
+      active = false;
+      if (unsubMetric) unsubMetric();
       unsubShop();
       unsubProducts();
       unsubOrders();
@@ -385,7 +438,7 @@ function Overview() {
                 )}
               >
                 {isShopOpen ? <CheckCircle2 size={14} /> : <XCircle size={14} />}
-                <span>{isShopOpen ? "Open Now" : "Closed"}</span>
+                <span>{isShopOpen ? t("shop.openNow") : t("shop.closed")}</span>
               </span>
               <span className="text-white/20" aria-hidden="true">·</span>
               <span className="inline-flex items-center gap-1.5 text-stone-300/95 font-medium whitespace-nowrap tabular-nums">
@@ -397,12 +450,12 @@ function Overview() {
             <div className="flex items-center gap-2 shrink-0">
               {shop && !shop.isApproved ? (
                 <span className="text-amber-300/95 font-medium whitespace-nowrap">
-                  Pending Approval
+                  {t("shop.approvalPending")}
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1.5 text-amber-300 font-medium whitespace-nowrap">
                   <ShieldCheck size={14} className="shrink-0" />
-                  <span>Verified Merchant</span>
+                  <span>{t("shop.verifiedMerchant")}</span>
                 </span>
               )}
             </div>
@@ -426,7 +479,7 @@ function Overview() {
               <div className="min-w-0 space-y-1">
                 {shop?.category && (
                   <p className="text-xs font-medium text-amber-300/85 tracking-wide truncate">
-                    {shop.category}
+                    {formatCategory(shop.category)}
                   </p>
                 )}
                 <h1
@@ -437,10 +490,10 @@ function Overview() {
                 </h1>
                 <p className="text-[13px] sm:text-sm text-stone-300/85 leading-relaxed">
                   {isShopOpen
-                    ? "Live inventory, incoming orders, and delivered revenue."
-                    : `Shop closed — new orders paused${
+                    ? t("shop.overviewHeroOpen")
+                    : `${t("shop.overviewHeroClosed")}${
                         shopAvailability.expectedReopenLabel
-                          ? ` · Reopens ${shopAvailability.expectedReopenLabel}`
+                          ? ` · ${shopAvailability.expectedReopenLabel}`
                           : ""
                       }.`}
                 </p>
@@ -457,7 +510,7 @@ function Overview() {
                     className="min-h-[46px] px-4 sm:px-5 py-2.5 rounded-2xl text-[13px] font-semibold transition-all duration-150 active:scale-[0.98] whitespace-nowrap shrink-0 flex items-center justify-center gap-2 cursor-pointer bg-gradient-to-b from-red-500 to-red-600 hover:from-red-500 hover:to-red-500 text-white ring-1 ring-inset ring-white/15 shadow-[0_12px_24px_-10px_rgba(220,38,38,0.65)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 disabled:opacity-50"
                   >
                     <XCircle size={15} />
-                    <span>{updatingStatus ? "Closing..." : "Close Shop"}</span>
+                    <span>{updatingStatus ? t("shop.closing") : t("shop.closeShop")}</span>
                   </button>
                 ) : (
                   <button
@@ -467,7 +520,7 @@ function Overview() {
                     className="min-h-[46px] px-4 sm:px-5 py-2.5 rounded-2xl text-[13px] font-semibold transition-all duration-150 active:scale-[0.98] whitespace-nowrap shrink-0 flex items-center justify-center gap-2 cursor-pointer bg-gradient-to-b from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-white ring-1 ring-inset ring-white/15 shadow-[0_12px_24px_-10px_rgba(16,185,129,0.55)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 disabled:opacity-50"
                   >
                     <CheckCircle2 size={15} />
-                    <span>{updatingStatus ? "Reopening..." : "Reopen Shop"}</span>
+                    <span>{updatingStatus ? t("shop.reopening") : t("shop.reopenShop")}</span>
                   </button>
                 )
               )}
@@ -476,7 +529,7 @@ function Overview() {
                 className="min-h-[46px] px-4 sm:px-5 py-2.5 rounded-2xl bg-gradient-to-b from-amber-200 via-amber-300 to-amber-400 hover:from-amber-200 hover:to-amber-300 text-[#141210] text-[13px] font-bold ring-1 ring-inset ring-white/40 shadow-[0_12px_24px_-10px_rgba(251,191,36,0.45)] transition-all duration-150 active:scale-[0.98] whitespace-nowrap shrink-0 flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
               >
                 <Plus size={16} strokeWidth={2.5} />
-                <span>Add Product</span>
+                <span>{t("shop.addProduct")}</span>
               </Link>
             </div>
           </div>
@@ -486,7 +539,7 @@ function Overview() {
             <div className="grid grid-cols-3 divide-x divide-white/[0.09]">
               <div className="min-w-0 pr-3 sm:pr-5">
                 <p className="text-[11px] sm:text-xs font-medium text-stone-400 whitespace-nowrap truncate">
-                  Total Volume
+                  {t("shop.totalVolume")}
                 </p>
                 <p
                   className="text-xl sm:text-[28px] font-semibold tracking-tight leading-none text-amber-300 tabular-nums mt-2 truncate"
@@ -497,7 +550,7 @@ function Overview() {
               </div>
               <div className="min-w-0 px-3 sm:px-5">
                 <p className="text-[11px] sm:text-xs font-medium text-stone-400 whitespace-nowrap truncate">
-                  Orders
+                  {t("tab.orders")}
                 </p>
                 <p
                   className="text-xl sm:text-[28px] font-semibold tracking-tight leading-none text-white tabular-nums mt-2"
@@ -508,7 +561,7 @@ function Overview() {
               </div>
               <div className="min-w-0 pl-3 sm:pl-5">
                 <p className="text-[11px] sm:text-xs font-medium text-stone-400 whitespace-nowrap truncate">
-                  Delivered
+                  {t("shop.delivered")}
                 </p>
                 <p
                   className="text-xl sm:text-[28px] font-semibold tracking-tight leading-none text-emerald-400 tabular-nums mt-2"
@@ -521,7 +574,7 @@ function Overview() {
 
             {shopAvailability.statusUpdatedLabel && (
               <p className="text-[11px] text-stone-400/80 tabular-nums">
-                Status updated {shopAvailability.statusUpdatedLabel}
+                {shopAvailability.statusUpdatedLabel}
               </p>
             )}
           </div>
@@ -531,59 +584,103 @@ function Overview() {
       {/* Sculpted KPI Metric Grid */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-5">
         <StatCard
-          label="Delivered Revenue"
+          label={t("shop.deliveredRevenue")}
           value={`₹${deliveredRevenue.toLocaleString("en-IN")}`}
-          sub="Settled completed sales"
+          sub={t("shop.settledSales")}
           icon={IndianRupee}
           tone="emerald"
         />
         <StatCard
-          label="Pending Orders"
+          label={t("shop.pendingOrders")}
           value={String(pendingOrders)}
-          sub={pendingOrders > 0 ? "Needs confirmation" : "All caught up"}
+          sub={pendingOrders > 0 ? t("shop.needsConfirmation") : t("shop.allCaughtUp")}
           icon={Clock}
           tone={pendingOrders > 0 ? "orange" : "neutral"}
         />
         <StatCard
-          label="Active Products"
+          label={t("shop.activeProducts")}
           value={String(products.length)}
-          sub={`${inStockCount} in stock now`}
+          sub={t("shop.inStockNow", { count: inStockCount })}
           icon={Package}
           tone="dark"
         />
         <StatCard
-          label="Low Stock Alerts"
+          label={t("shop.lowStockAlerts")}
           value={String(lowStockProducts.length)}
-          sub={lowStockProducts.length > 0 ? "Restock recommended" : "Stock healthy"}
+          sub={lowStockProducts.length > 0 ? t("shop.restockRecommended") : t("shop.stockHealthy")}
           icon={AlertTriangle}
           tone={lowStockProducts.length > 0 ? "danger" : "neutral"}
         />
+      </div>
+
+      {/* Platform-Wide Registered Customers Statistic (Shop Owner Only, Read-Only Aggregate) */}
+      <div
+        className="bg-white p-5 sm:p-6 rounded-[24px] border border-stone-200/90 shadow-[0_14px_34px_-22px_rgba(24,24,27,0.16)] flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+        aria-live="polite"
+      >
+        <div className="flex items-center gap-4 min-w-0">
+          <div className="w-12 h-12 rounded-2xl bg-[#151412] text-amber-300 flex items-center justify-center shrink-0 shadow-sm">
+            <Users size={22} />
+          </div>
+          <div className="min-w-0">
+            <p className="text-xs sm:text-[13px] font-semibold text-stone-500 leading-tight">
+              {t("shop.registeredCustomers")}
+            </p>
+            <p className="text-xs text-stone-400 mt-1">
+              {customerCountError
+                ? t("shop.registeredCustomersError")
+                : registeredCustomersCount === 0
+                ? t("shop.noCustomersYet")
+                : t("shop.registeredCustomersDesc")}
+            </p>
+          </div>
+        </div>
+        <div className="sm:text-right pl-16 sm:pl-0 shrink-0">
+          {loadingCustomerCount ? (
+            <div
+              className="h-9 w-24 rounded-xl bg-stone-100 animate-pulse sm:ml-auto"
+              aria-label={t("common.loading")}
+            />
+          ) : (
+            <p
+              className={cn(
+                "text-3xl sm:text-4xl font-bold tabular-nums leading-none",
+                customerCountError ? "text-stone-400" : "text-stone-950"
+              )}
+              style={{ fontFamily: "'Fraunces', Georgia, serif" }}
+            >
+              {customerCountError
+                ? "—"
+                : Number(registeredCustomersCount ?? 0).toLocaleString("en-IN")}
+            </p>
+          )}
+        </div>
       </div>
 
       {/* Quick Store Shortcuts */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {[
           {
-            label: "Catalog & Stock",
-            sub: `${products.length} listed`,
+            label: t("shop.catalogStock"),
+            sub: `${products.length}`,
             to: "/shopkeeper/products",
             icon: Package,
           },
           {
-            label: "Customer Orders",
-            sub: `${pendingOrders} pending`,
+            label: t("nav.customerOrders"),
+            sub: `${pendingOrders} ${t("status.pending").toLowerCase()}`,
             to: "/shopkeeper/orders",
             icon: ShoppingBag,
           },
           {
-            label: "Payment Ledger",
-            sub: "UPI & COD receipts",
+            label: t("shop.paymentLedger"),
+            sub: t("shop.upiReceiptsSub"),
             to: "/shopkeeper/payments",
             icon: CreditCard,
           },
           {
-            label: "UPI & Store Setup",
-            sub: "QR, hours & details",
+            label: t("shop.upiStoreSetup"),
+            sub: t("shop.qrHoursSub"),
             to: "/shopkeeper/profile",
             icon: QrCode,
           },
@@ -1043,7 +1140,7 @@ function Products() {
         <div
           className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full opacity-25"
           style={{
-            background: "radial-gradient(circle, rgba(245,158,11,0.55) 0%, rgba(21,20,18,0) 70%)",
+            background: "var(--vm-glow-accent)",
           }}
         />
         <div className="relative flex flex-col lg:flex-row lg:items-end justify-between gap-6">
@@ -1702,45 +1799,76 @@ function Orders() {
   }, [focusedOrderId, orders.length]);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user) {
+      setOrders([]);
+      return;
+    }
     const q = query(collection(db, "orders"), where("shopId", "==", user.uid), limit(100));
-    return onSnapshot(q, (snap) => {
-      setOrders(
-        snap.docs
+    return onSnapshot(
+      q,
+      (snap) => {
+        const docs = snap.docs
           .map((d) => ({ id: d.id, ...d.data() } as any))
-          .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0))
-      );
-    });
-  }, [user]);
+          .filter((o) => o.shopId === user.uid);
+        setOrders(buildOrderQueue(docs, user.uid).orderedForAllTab);
+      },
+      () => {
+        showToast("Could not sync live order queue. Please check your connection.", "error");
+      }
+    );
+  }, [user?.uid]);
+
+  const orderQueue = useMemo(
+    () => buildOrderQueue(orders, user?.uid),
+    [orders, user?.uid]
+  );
 
   const orderStats = useMemo(() => {
-    const total = orders.length;
-    const pending = orders.filter((o) => o.status === "pending").length;
-    const accepted = orders.filter((o) => o.status === "accepted").length;
-    const shipped = orders.filter((o) => o.status === "shipped").length;
-    const delivered = orders.filter((o) => o.status === "delivered").length;
-    const cancelled = orders.filter(
+    const total = orderQueue.fifoOrders.length;
+    const pending = orderQueue.fifoOrders.filter((o) => o.status === "pending").length;
+    const accepted = orderQueue.fifoOrders.filter((o) => o.status === "accepted").length;
+    const shipped = orderQueue.fifoOrders.filter((o) => o.status === "shipped").length;
+    const delivered = orderQueue.fifoOrders.filter((o) => o.status === "delivered").length;
+    const cancelled = orderQueue.fifoOrders.filter(
       (o) => o.status === "cancelled" || o.status === "rejected"
     ).length;
     const activeTransit = accepted + shipped;
-    return { total, pending, accepted, shipped, delivered, cancelled, activeTransit };
-  }, [orders]);
+    return {
+      total,
+      pending,
+      accepted,
+      shipped,
+      delivered,
+      cancelled,
+      activeTransit,
+      activeQueue: orderQueue.activeOrders.length,
+    };
+  }, [orderQueue]);
 
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return orders.filter((o) => {
-      if (filter === "cancelled") {
-        if (o.status !== "cancelled" && o.status !== "rejected") return false;
-      } else if (filter !== "all" && o.status !== filter) {
-        return false;
-      }
-      if (!q) return true;
+    const baseList =
+      filter === "all"
+        ? orderQueue.orderedForAllTab
+        : filter === "cancelled"
+        ? orderQueue.historyOrders.filter(
+            (o) => o.status === "cancelled" || o.status === "rejected"
+          )
+        : filter === "delivered"
+        ? orderQueue.historyOrders.filter((o) => o.status === "delivered")
+        : orderQueue.activeOrders.filter((o) => o.status === filter);
+
+    if (!q) return baseList;
+    return baseList.filter((o) => {
       const shortId = String(o.id || "").slice(-6).toLowerCase();
+      const pos = orderQueue.queuePositionMap.get(String(o.id));
+      const posText = pos ? `position #${pos} #${pos}` : "";
       const itemsText = Array.isArray(o.items)
         ? o.items.map((i: any) => i.name || "").join(" ").toLowerCase()
         : "";
       return (
         shortId.includes(q) ||
+        posText.includes(q) ||
         String(o.customerName || "").toLowerCase().includes(q) ||
         String(o.customerPhone || "").toLowerCase().includes(q) ||
         String(o.address || "").toLowerCase().includes(q) ||
@@ -1748,7 +1876,7 @@ function Orders() {
         itemsText.includes(q)
       );
     });
-  }, [orders, filter, searchQuery]);
+  }, [orderQueue, filter, searchQuery]);
 
   const updateStatus = async (order: any, status: string) => {
     const updates: any = { status, updatedAt: serverTimestamp() };
@@ -1905,6 +2033,7 @@ function Orders() {
       month: "short",
       hour: "2-digit",
       minute: "2-digit",
+      second: "2-digit",
     });
   };
 
@@ -1932,14 +2061,22 @@ function Orders() {
         <div
           className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full opacity-25"
           style={{
-            background: "radial-gradient(circle, rgba(245,158,11,0.55) 0%, rgba(21,20,18,0) 70%)",
+            background: "var(--vm-glow-accent)",
           }}
         />
         <div className="relative space-y-2.5 max-w-2xl">
           <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-stone-400">
             <span className="text-amber-300 font-semibold">Order Fulfillment</span>
             <span aria-hidden="true">·</span>
-            <span>Live Dispatch Desk</span>
+            <span>FIFO Live Queue</span>
+            {orderStats.activeQueue > 0 && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="text-amber-200 tabular-nums">
+                  {orderStats.activeQueue} in queue
+                </span>
+              </>
+            )}
           </div>
           <h1
             className="text-2xl sm:text-4xl font-bold tracking-tight text-white leading-tight text-balance"
@@ -2167,6 +2304,10 @@ function Orders() {
               needsUpiVerify;
 
             const isFocusedOrder = Boolean(focusedOrderId && o.id === focusedOrderId);
+            const queuePosition = orderQueue.queuePositionMap.get(String(o.id)) ?? null;
+            const isNextInQueue = Boolean(
+              queuePosition === 1 && orderQueue.nextOrderId === String(o.id)
+            );
 
             return (
               <article
@@ -2176,6 +2317,8 @@ function Orders() {
                   "bg-white rounded-[26px] border-[1.5px] ring-1 ring-stone-900/[0.04] shadow-[0_18px_40px_-24px_rgba(21,20,18,0.28)] hover:shadow-[0_22px_46px_-22px_rgba(21,20,18,0.34)] transition-all duration-200 overflow-hidden",
                   isFocusedOrder
                     ? "border-orange-500 ring-2 ring-orange-500/45"
+                    : isNextInQueue
+                    ? "border-orange-500/90 ring-2 ring-amber-300/35"
                     : cardBorderClass
                 )}
               >
@@ -2186,6 +2329,26 @@ function Orders() {
                       {customerInitial}
                     </div>
                     <div className="min-w-0">
+                      {queuePosition !== null && (
+                        <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                          <span
+                            className={cn(
+                              "inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-[0.08em] tabular-nums",
+                              isNextInQueue
+                                ? "bg-amber-300 text-[#151412]"
+                                : "bg-white/12 text-amber-200 ring-1 ring-white/15"
+                            )}
+                          >
+                            <ListOrdered size={11} className="shrink-0" />
+                            <span>POSITION #{queuePosition}</span>
+                          </span>
+                          {isNextInQueue && (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-[0.08em] bg-orange-600 text-white">
+                              Next in Queue
+                            </span>
+                          )}
+                        </div>
+                      )}
                       <h3
                         className="text-base sm:text-lg font-bold text-white capitalize truncate leading-tight"
                         style={{ fontFamily: "'Fraunces', Georgia, serif" }}
@@ -3046,7 +3209,7 @@ function Profile() {
         <div
           className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full opacity-25"
           style={{
-            background: "radial-gradient(circle, rgba(245,158,11,0.55) 0%, rgba(21,20,18,0) 70%)",
+            background: "var(--vm-glow-accent)",
           }}
         />
         <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-5">

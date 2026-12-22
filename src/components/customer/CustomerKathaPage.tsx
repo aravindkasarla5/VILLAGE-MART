@@ -416,7 +416,7 @@ export default function CustomerKathaPage() {
         <div
           className="pointer-events-none absolute -top-24 -right-24 w-80 h-80 rounded-full opacity-25"
           style={{
-            background: "radial-gradient(circle, rgba(234,88,12,0.55) 0%, rgba(21,20,18,0) 70%)",
+            background: "var(--vm-glow-orange)",
           }}
         />
         <div className="relative flex flex-col lg:flex-row lg:items-end justify-between gap-5">

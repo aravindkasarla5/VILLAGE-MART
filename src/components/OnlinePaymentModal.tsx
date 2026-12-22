@@ -24,6 +24,7 @@ import {
   validateUpiId,
 } from "../lib/paymentUtils";
 import { verifyOnlinePaymentApi } from "../lib/smartPaymentService";
+import { useI18n } from "../i18n/I18nContext";
 
 interface OnlinePaymentModalProps {
   amount: number;
@@ -67,6 +68,7 @@ export default function OnlinePaymentModal({
   onClose,
   onSuccess,
 }: OnlinePaymentModalProps) {
+  const { t } = useI18n();
   const [channel, setChannel] = useState<OnlineChannel>("upi");
   const [upiId, setUpiId] = useState("");
   const [cardNumber, setCardNumber] = useState("");
@@ -218,7 +220,7 @@ export default function OnlinePaymentModal({
               type="button"
               onClick={onClose}
               className="p-2 rounded-xl text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors shrink-0"
-              aria-label="Close payment window"
+              aria-label={t("common.close")}
             >
               <X size={18} />
             </button>
@@ -232,9 +234,9 @@ export default function OnlinePaymentModal({
               <Loader2 size={28} className="animate-spin" />
             </div>
             <div className="space-y-1">
-              <h3 className="text-xl font-bold text-zinc-900">Authorizing Payment</h3>
+              <h3 className="text-xl font-bold text-zinc-900">{t("pay.authorizing")}</h3>
               <p className="text-sm text-zinc-500 max-w-xs mx-auto">
-                Confirming your ₹{amount.toLocaleString("en-IN")} payment securely. Please do not close this window.
+                {t("pay.authorizingDesc")}
               </p>
             </div>
           </div>
@@ -244,12 +246,12 @@ export default function OnlinePaymentModal({
               <CheckCircle2 size={30} />
             </div>
             <div className="space-y-1">
-              <h3 className="text-xl font-bold text-zinc-900">Payment Successful</h3>
+              <h3 className="text-xl font-bold text-zinc-900">{t("cust.paymentSuccess")}</h3>
               <p className="text-sm text-zinc-500">
-                ₹{amount.toLocaleString("en-IN")} received · Reference{" "}
+                ₹{amount.toLocaleString("en-IN")} · {t("pay.referenceUtr")}{" "}
                 <span className="font-mono font-semibold text-zinc-800">{completedRef}</span>
               </p>
-              <p className="text-xs text-zinc-400 pt-1">Finalizing your order & receipt...</p>
+              <p className="text-xs text-zinc-400 pt-1">{t("pay.finalizing")}</p>
             </div>
           </div>
         ) : (
@@ -257,9 +259,9 @@ export default function OnlinePaymentModal({
             {/* Payment Channel Tabs */}
             <div className="grid grid-cols-3 gap-2 p-1 bg-zinc-100 rounded-xl">
               {([
-                { id: "upi", label: "UPI Instant", icon: Smartphone },
-                { id: "card", label: "Card", icon: CreditCard },
-                { id: "netbanking", label: "Net Banking", icon: Landmark },
+                { id: "upi", label: t("footer.upiInstant"), icon: Smartphone },
+                { id: "card", label: t("pay.card"), icon: CreditCard },
+                { id: "netbanking", label: t("footer.netBanking"), icon: Landmark },
               ] as const).map((tab) => {
                 const Icon = tab.icon;
                 const active = channel === tab.id;
@@ -297,7 +299,7 @@ export default function OnlinePaymentModal({
               <div className="space-y-4">
                 <div>
                   <label className="block text-xs font-semibold text-zinc-700 mb-1.5">
-                    UPI ID / Virtual Payment Address
+                    {t("pay.upiIdLabel")}
                   </label>
                   <input
                     type="text"
@@ -313,7 +315,7 @@ export default function OnlinePaymentModal({
                 </div>
 
                 <div className="space-y-2">
-                  <p className="text-xs text-zinc-500">Quick UPI handles</p>
+                  <p className="text-xs text-zinc-500">{t("pay.quickUpiHandles")}</p>
                   <div className="flex flex-wrap gap-2">
                     {POPULAR_UPI_HANDLES.map((handle) => (
                       <button
@@ -329,7 +331,7 @@ export default function OnlinePaymentModal({
                 </div>
 
                 <div className="flex items-center gap-2 text-xs text-zinc-500 pt-1">
-                  <span>Supports Google Pay</span>
+                  <span>Google Pay</span>
                   <span aria-hidden="true">·</span>
                   <span>PhonePe</span>
                   <span aria-hidden="true">·</span>
@@ -346,7 +348,7 @@ export default function OnlinePaymentModal({
                 {/* Subtle Visual Card Strip */}
                 <div className="rounded-2xl bg-gradient-to-br from-zinc-900 via-zinc-800 to-zinc-900 text-white p-5 space-y-4">
                   <div className="flex items-center justify-between text-xs text-zinc-400">
-                    <span>Debit / Credit Card</span>
+                    <span>{t("pay.debitCreditCard")}</span>
                     <span className="font-semibold text-amber-300">{cardBrand}</span>
                   </div>
                   <p className="font-mono text-lg tracking-widest tabular-nums">
@@ -354,7 +356,7 @@ export default function OnlinePaymentModal({
                   </p>
                   <div className="flex items-center justify-between text-xs text-zinc-300">
                     <span className="truncate max-w-[65%] uppercase tracking-wide">
-                      {cardName || "CARDHOLDER NAME"}
+                      {cardName || t("pay.cardholderName")}
                     </span>
                     <span className="font-mono tabular-nums">{cardExpiry || "MM/YY"}</span>
                   </div>
@@ -362,7 +364,7 @@ export default function OnlinePaymentModal({
 
                 <div>
                   <label className="block text-xs font-semibold text-zinc-700 mb-1.5">
-                    Card Number
+                    {t("pay.cardNumber")}
                   </label>
                   <input
                     type="text"
@@ -379,11 +381,11 @@ export default function OnlinePaymentModal({
 
                 <div>
                   <label className="block text-xs font-semibold text-zinc-700 mb-1.5">
-                    Cardholder Name
+                    {t("pay.cardholderName")}
                   </label>
                   <input
                     type="text"
-                    placeholder="Name on card"
+                    placeholder={t("pay.cardholderName")}
                     value={cardName}
                     onChange={(e) => {
                       setCardName(e.target.value);
@@ -396,7 +398,7 @@ export default function OnlinePaymentModal({
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-semibold text-zinc-700 mb-1.5">
-                      Expiry (MM/YY)
+                      {t("pay.expiry")}
                     </label>
                     <input
                       type="text"
@@ -412,7 +414,7 @@ export default function OnlinePaymentModal({
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-zinc-700 mb-1.5">
-                      CVV
+                      {t("pay.cvv")}
                     </label>
                     <input
                       type="password"
@@ -434,7 +436,7 @@ export default function OnlinePaymentModal({
             {/* Net Banking Form */}
             {channel === "netbanking" && (
               <div className="space-y-4">
-                <p className="text-xs font-semibold text-zinc-700">Select Your Bank</p>
+                <p className="text-xs font-semibold text-zinc-700">{t("pay.selectBank")}</p>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                   {POPULAR_BANKS.map((bank) => {
                     const active = selectedBank === bank.name;
@@ -468,13 +470,13 @@ export default function OnlinePaymentModal({
                 type="submit"
                 className="w-full py-3.5 px-5 bg-zinc-900 text-white rounded-xl font-semibold text-sm hover:bg-orange-600 transition-colors flex items-center justify-center gap-2 tabular-nums"
               >
-                <span>Pay ₹{amount.toLocaleString("en-IN")} Securely</span>
+                <span>{t("pay.paySecurely", { amount: amount.toLocaleString("en-IN") })}</span>
                 <ArrowRight size={16} />
               </button>
 
               <p className="flex items-center justify-center gap-1.5 text-[11px] text-zinc-500">
                 <ShieldCheck size={14} className="text-emerald-700 shrink-0" />
-                Only masked payment reference is saved to your receipt — card details are never stored.
+                {t("pay.cardPrivacyNote")}
               </p>
             </div>
           </form>

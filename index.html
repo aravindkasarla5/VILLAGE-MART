@@ -2,12 +2,12 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>VillageMart — Local Village Grocery Marketplace</title>
     <meta name="description" content="A comprehensive online grocery marketplace for village shops featuring role-based access control, QR-based payments, and intuitive order management." />
     <meta property="og:title" content="VillageMart — Local Village Grocery Marketplace" />
     <meta property="og:description" content="Connect directly with trusted village shops for fresh farm produce, daily staples, and doorstep delivery." />
-    <meta name="theme-color" content="#151412" />
+    <meta name="theme-color" content="#141210" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -17,9 +17,89 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=JetBrains+Mono:wght@500;600&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Noto+Sans+Telugu:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <style>
+      #vm-preboot-splash {
+        position: fixed;
+        inset: 0;
+        z-index: 9998;
+        display: none;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+        background:
+          radial-gradient(ellipse 72% 48% at 50% 34%, rgba(234, 88, 12, 0.2), transparent 72%),
+          linear-gradient(180deg, #100d0b 0%, #161310 52%, #0e0c0a 100%);
+        color: #fffcf7;
+        font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+        overflow: hidden;
+        transition: opacity 0.35s ease;
+      }
+      html[data-theme="glacier-blue"] #vm-preboot-splash {
+        background:
+          radial-gradient(ellipse 72% 48% at 50% 34%, rgba(98, 167, 234, 0.32), transparent 72%),
+          linear-gradient(180deg, #07102e 0%, #0c1b48 52%, #081233 100%);
+        color: #f2f7fc;
+      }
+      html.vm-preboot-on,
+      html.vm-preboot-on body {
+        background-color: #100d0b !important;
+        overflow: hidden !important;
+      }
+      html[data-theme="glacier-blue"].vm-preboot-on,
+      html[data-theme="glacier-blue"].vm-preboot-on body {
+        background-color: #0c1b48 !important;
+      }
+      html.vm-preboot-on #vm-preboot-splash {
+        display: flex;
+      }
+      #vm-preboot-splash .vm-pb-logo {
+        width: 76px;
+        height: 76px;
+        border-radius: 22px;
+        box-shadow: 0 18px 46px -14px rgba(234, 88, 12, 0.48), 0 0 0 1px rgba(255, 245, 224, 0.14);
+      }
+      html[data-theme="glacier-blue"] #vm-preboot-splash .vm-pb-logo {
+        box-shadow: 0 18px 46px -14px rgba(98, 167, 234, 0.55), 0 0 0 1px rgba(98, 167, 234, 0.32);
+      }
+      #vm-preboot-splash .vm-pb-title {
+        font-family: "Fraunces", ui-serif, Georgia, serif;
+        font-size: 24px;
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        color: #fffcf7;
+        margin: 0;
+      }
+      html[data-theme="glacier-blue"] #vm-preboot-splash .vm-pb-title {
+        color: #f2ea1e;
+      }
+    </style>
+    <script>
+      (function () {
+        try {
+          var savedTheme = window.localStorage && window.localStorage.getItem('vm_theme_active');
+          if (savedTheme === 'glacier-blue') {
+            document.documentElement.setAttribute('data-theme', 'glacier-blue');
+            var metaTheme = document.querySelector('meta[name="theme-color"]');
+            if (metaTheme) metaTheme.setAttribute('content', '#0C1B48');
+          } else {
+            document.documentElement.setAttribute('data-theme', 'classic');
+          }
+          var isKathaPay = window.location.pathname.indexOf('/katha-pay/') === 0;
+          var alreadyShown = window.sessionStorage && window.sessionStorage.getItem('vm_splash_seen_v1') === '1';
+          if (!isKathaPay && !alreadyShown) {
+            document.documentElement.classList.add('vm-preboot-on');
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
+    <div id="vm-preboot-splash" aria-hidden="true">
+      <img class="vm-pb-logo" src="/icon.svg" alt="" width="76" height="76" />
+      <p class="vm-pb-title">VILLAGE MART</p>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

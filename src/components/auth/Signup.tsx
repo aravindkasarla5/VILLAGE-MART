@@ -22,7 +22,9 @@ import {
   UserPlus,
 } from "lucide-react";
 import { useToast } from "../../lib/ToastContext";
+import { useI18n } from "../../i18n/I18nContext";
 import { triggerAdminPushEvent } from "../../lib/pushNotificationService";
+import { registerCustomerCountOnce } from "../../lib/customerCountService";
 import {
   applyReferralOnSignup,
   ensureCustomerReferralCode,
@@ -62,6 +64,7 @@ export default function Signup() {
   const [submitting, setSubmitting] = useState(false);
   const navigate = useNavigate();
   const { showToast } = useToast();
+  const { t } = useI18n();
 
   // Live server validation when referral code is entered or captured from URL
   useEffect(() => {
@@ -126,11 +129,11 @@ export default function Signup() {
     const trimmedEmail = email.trim();
     const trimmedName = name.trim();
     if (!trimmedName) {
-      setError("Please enter your full name.");
+      setError(t("auth.enterFullName"));
       return;
     }
     if (password.length < 6) {
-      setError("Password should be at least 6 characters long.");
+      setError(t("err.weakPassword"));
       return;
     }
 
@@ -144,6 +147,7 @@ export default function Signup() {
         triggerAdminPushEvent(user, { eventType: "admin_new_user" });
         if (role === "customer") {
           await Promise.allSettled([
+            registerCustomerCountOnce(user),
             ensureCustomerWallet(user, { name: trimmedName }),
             ensureCustomerReferralCode(user, { name: trimmedName }),
           ]);
@@ -174,13 +178,13 @@ export default function Signup() {
       }
     } catch (err: any) {
       if (err.code === "auth/email-already-in-use") {
-        setError("This email is already registered. Try signing in instead.");
+        setError(t("err.emailInUse"));
       } else if (err.code === "auth/weak-password") {
-        setError("Password should be at least 6 characters long.");
+        setError(t("err.weakPassword"));
       } else if (err.code === "auth/invalid-email") {
-        setError("Please enter a valid email address.");
+        setError(t("err.invalidEmail"));
       } else {
-        setError("Failed to create account. Please try again.");
+        setError(t("auth.createFailed"));
       }
     } finally {
       setSubmitting(false);
@@ -201,6 +205,7 @@ export default function Signup() {
         triggerAdminPushEvent(user, { eventType: "admin_new_user" });
         if (role === "customer") {
           await Promise.allSettled([
+            registerCustomerCountOnce(user),
             ensureCustomerWallet(user, { name: displayName }),
             ensureCustomerReferralCode(user, { name: displayName }),
           ]);
@@ -222,7 +227,7 @@ export default function Signup() {
       navigate("/");
     } catch (err: any) {
       if (err.code !== "auth/popup-closed-by-user") {
-        setError("Google sign-up failed. Please try email registration.");
+        setError(t("auth.googleSignupFailed"));
       }
     } finally {
       setSubmitting(false);
@@ -264,7 +269,7 @@ export default function Signup() {
                 VillageMart
               </p>
               <p className="text-xs text-amber-300/90 mt-1">
-                Neighborhood Grocery Marketplace
+                {t("auth.marketplaceSub")}
               </p>
             </div>
           </div>
@@ -272,20 +277,20 @@ export default function Signup() {
           <div className="relative z-10 space-y-6 my-8">
             <div className="space-y-3">
               <p className="text-xs font-semibold text-amber-300 tracking-wide">
-                {role === "shopkeeper" ? "For Local Store Owners" : "For Village Households"}
+                {role === "shopkeeper" ? t("auth.forStoreOwners") : t("auth.forHouseholds")}
               </p>
               <h2
                 className="text-3xl font-bold text-white leading-tight [text-wrap:balance]"
                 style={{ fontFamily: "'Fraunces', Georgia, serif" }}
               >
                 {role === "shopkeeper"
-                  ? "Bring your village kirana online and manage orders effortlessly."
-                  : "Shop fresh produce, grains, and staples from your trusted stores."}
+                  ? t("auth.signupShopHeroTitle")
+                  : t("auth.signupCustHeroTitle")}
               </h2>
               <p className="text-sm text-stone-300 leading-relaxed">
                 {role === "shopkeeper"
-                  ? "Upload your products, share your UPI QR code, and fulfill local customer orders from one clean dashboard."
-                  : "Enjoy quick neighborhood delivery, transparent prices, live order tracking, and flexible COD or UPI checkout."}
+                  ? t("auth.signupShopHeroDesc")
+                  : t("auth.signupCustHeroDesc")}
               </p>
             </div>
 
@@ -295,37 +300,37 @@ export default function Signup() {
                   className="text-xl font-bold text-amber-300 tabular-nums"
                   style={{ fontFamily: "'Fraunces', Georgia, serif" }}
                 >
-                  Free
+                  {t("common.free")}
                 </p>
-                <p className="text-xs text-stone-300 mt-0.5">Quick Setup</p>
+                <p className="text-xs text-stone-300 mt-0.5">{t("auth.quickSetup")}</p>
               </div>
               <div>
                 <p
                   className="text-xl font-bold text-white tabular-nums"
                   style={{ fontFamily: "'Fraunces', Georgia, serif" }}
                 >
-                  Direct
+                  UPI
                 </p>
-                <p className="text-xs text-stone-300 mt-0.5">UPI & COD</p>
+                <p className="text-xs text-stone-300 mt-0.5">{t("auth.directPay")}</p>
               </div>
               <div>
                 <p
                   className="text-xl font-bold text-white tabular-nums"
                   style={{ fontFamily: "'Fraunces', Georgia, serif" }}
                 >
-                  Live
+                  24/7
                 </p>
-                <p className="text-xs text-stone-300 mt-0.5">Order Alerts</p>
+                <p className="text-xs text-stone-300 mt-0.5">{t("auth.orderAlerts")}</p>
               </div>
             </div>
           </div>
 
           <div className="relative z-10 text-xs text-stone-400 flex items-center gap-2">
-            <span>Verified Shops</span>
+            <span>{t("auth.verifiedShops")}</span>
             <span aria-hidden="true">·</span>
-            <span>Real-Time Stock</span>
+            <span>{t("auth.realTimeStock")}</span>
             <span aria-hidden="true">·</span>
-            <span>Local Delivery</span>
+            <span>{t("auth.localDelivery")}</span>
           </div>
         </div>
 
@@ -346,10 +351,10 @@ export default function Signup() {
               <div className="flex items-center justify-between gap-3 mb-3.5">
                 <div className="flex items-center gap-2 text-xs font-semibold text-amber-300 tracking-wide">
                   <UserPlus size={14} className="shrink-0" />
-                  <span>VillageMart Registration</span>
+                  <span>{t("auth.registrationBadge")}</span>
                 </div>
                 <span className="text-xs text-stone-300 font-medium">
-                  {role === "shopkeeper" ? "Shopkeeper Account" : "Customer Account"}
+                  {role === "shopkeeper" ? t("auth.shopkeeperAccount") : t("nav.customerAccount")}
                 </span>
               </div>
 
@@ -357,8 +362,8 @@ export default function Signup() {
                 className="text-3xl sm:text-[36px] font-bold tracking-tight leading-[1.1] text-white [text-wrap:balance]"
                 style={{ fontFamily: "'Fraunces', Georgia, serif" }}
               >
-                <span className="text-white">Create </span>
-                <span className="text-amber-300">Account</span>
+                <span className="text-white">{t("auth.createAccountWord1")} </span>
+                <span className="text-amber-300">{t("auth.createAccountWord2")}</span>
               </h1>
 
               <div
@@ -368,8 +373,8 @@ export default function Signup() {
 
               <p className="mt-3 text-sm text-stone-300 leading-relaxed max-w-md">
                 {role === "shopkeeper"
-                  ? "Register as a shopkeeper to open your digital storefront and accept village orders."
-                  : "Join the VillageMart marketplace to order fresh groceries from nearby stores."}
+                  ? t("auth.signupShopDesc")
+                  : t("auth.signupCustomerDesc")}
               </p>
             </div>
           </div>
@@ -390,7 +395,7 @@ export default function Signup() {
               {/* Role Switcher */}
               <div className="mb-5">
                 <span className="block text-xs font-semibold text-stone-700 mb-2">
-                  Register as
+                  {t("auth.registerAs")}
                 </span>
                 <div className="grid grid-cols-2 gap-2.5">
                   <button
@@ -413,13 +418,13 @@ export default function Signup() {
                       <ShoppingBag size={16} />
                     </div>
                     <div className="min-w-0">
-                      <p className="text-sm font-bold leading-tight truncate">Customer</p>
+                      <p className="text-sm font-bold leading-tight truncate">{t("auth.roleCustomer")}</p>
                       <p
                         className={`text-[11px] mt-0.5 truncate ${
                           role === "customer" ? "text-stone-300" : "text-stone-500"
                         }`}
                       >
-                        Shop groceries
+                        {t("auth.shopGroceries")}
                       </p>
                     </div>
                   </button>
@@ -444,13 +449,13 @@ export default function Signup() {
                       <Store size={16} />
                     </div>
                     <div className="min-w-0">
-                      <p className="text-sm font-bold leading-tight truncate">Shopkeeper</p>
+                      <p className="text-sm font-bold leading-tight truncate">{t("auth.roleShopkeeper")}</p>
                       <p
                         className={`text-[11px] mt-0.5 truncate ${
                           role === "shopkeeper" ? "text-stone-300" : "text-stone-500"
                         }`}
                       >
-                        Run a store
+                        {t("auth.runAStore")}
                       </p>
                     </div>
                   </button>
@@ -483,7 +488,7 @@ export default function Signup() {
                   />
                 </svg>
                 <span className="truncate">
-                  Continue with Google · {role === "customer" ? "Customer" : "Shopkeeper"}
+                  {t("auth.continueGoogle")} · {role === "customer" ? t("auth.roleCustomer") : t("auth.roleShopkeeper")}
                 </span>
               </button>
 
@@ -491,7 +496,7 @@ export default function Signup() {
               <div className="flex items-center gap-3.5 my-5">
                 <div className="h-px flex-1 bg-stone-200" />
                 <span className="text-xs font-medium text-stone-400 whitespace-nowrap">
-                  or register with email
+                  {t("auth.orRegisterEmail")}
                 </span>
                 <div className="h-px flex-1 bg-stone-200" />
               </div>
@@ -504,7 +509,7 @@ export default function Signup() {
                       htmlFor="signup-name"
                       className="block text-xs font-semibold text-stone-700 mb-1.5"
                     >
-                      Full Name
+                      {t("auth.fullNameLabel")}
                     </label>
                     <div className="relative group">
                       <User
@@ -529,7 +534,7 @@ export default function Signup() {
                       htmlFor="signup-phone"
                       className="block text-xs font-semibold text-stone-700 mb-1.5"
                     >
-                      Phone Number
+                      {t("auth.phoneLabel")}
                     </label>
                     <div className="relative group">
                       <Phone
@@ -554,7 +559,7 @@ export default function Signup() {
                     htmlFor="signup-email"
                     className="block text-xs font-semibold text-stone-700 mb-1.5"
                   >
-                    Email Address
+                    {t("auth.emailLabel")}
                   </label>
                   <div className="relative group">
                     <Mail
@@ -580,7 +585,7 @@ export default function Signup() {
                       htmlFor="signup-password"
                       className="block text-xs font-semibold text-stone-700"
                     >
-                      Password
+                      {t("auth.passwordLabel")}
                     </label>
                     <span
                       className={`text-[11px] font-medium inline-flex items-center gap-1 transition-colors ${
@@ -588,7 +593,7 @@ export default function Signup() {
                       }`}
                     >
                       {passwordReady && <Check size={12} />}
-                      <span>Min. 6 characters</span>
+                      <span>{t("auth.passwordMinHint")}</span>
                     </span>
                   </div>
                   <div className="relative group">
@@ -601,7 +606,7 @@ export default function Signup() {
                       type={showPassword ? "text" : "password"}
                       autoComplete="new-password"
                       className="w-full min-h-[48px] pl-10 pr-12 py-3 bg-[#faf9f6] rounded-2xl border-[1.5px] border-stone-200/95 text-stone-900 placeholder:text-stone-400 focus:border-stone-900 focus:bg-white focus:ring-4 focus:ring-amber-400/15 outline-none transition-all text-sm"
-                      placeholder="Create a secure password"
+                      placeholder={t("auth.passwordPlaceholder")}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       required
@@ -609,9 +614,9 @@ export default function Signup() {
                     <button
                       type="button"
                       onClick={() => setShowPassword((prev) => !prev)}
-                      aria-label={showPassword ? "Hide password" : "Show password"}
+                      aria-label={showPassword ? t("auth.hidePassword") : t("auth.showPassword")}
                       aria-pressed={showPassword}
-                      title={showPassword ? "Hide password" : "Show password"}
+                      title={showPassword ? t("auth.hidePassword") : t("auth.showPassword")}
                       className="absolute right-1.5 top-1/2 -translate-y-1/2 w-10 h-10 rounded-xl flex items-center justify-center text-stone-500 hover:text-stone-900 hover:bg-stone-200/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 transition-colors"
                     >
                       {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
@@ -627,18 +632,18 @@ export default function Signup() {
                         htmlFor="signup-referral"
                         className="block text-xs font-semibold text-stone-700"
                       >
-                        Referral Code <span className="text-stone-400 font-normal">(optional)</span>
+                        {t("auth.referralCodeLabel")}
                       </label>
                       {checkingReferral && (
                         <span className="text-[11px] text-stone-500 inline-flex items-center gap-1">
                           <Loader2 size={11} className="animate-spin" />
-                          Verifying...
+                          {t("auth.verifying")}
                         </span>
                       )}
                       {!checkingReferral && referralCheck?.valid && (
                         <span className="text-[11px] font-semibold text-emerald-700 inline-flex items-center gap-1">
                           <CheckCircle2 size={12} />
-                          Invited by {referralCheck.referrerName}
+                          {t("auth.invitedBy", { name: referralCheck.referrerName || "" })}
                         </span>
                       )}
                     </div>
@@ -664,7 +669,7 @@ export default function Signup() {
                     </div>
                     {!checkingReferral && referralCheck && !referralCheck.valid && referralCode.length >= 4 && (
                       <p className="mt-1.5 text-[11px] text-red-600 font-medium">
-                        {referralCheck.error || "Referral code not found."}
+                        {referralCheck.error || t("auth.referralNotFound")}
                       </p>
                     )}
                     {!checkingReferral && referralCheck?.valid && (
@@ -685,14 +690,14 @@ export default function Signup() {
                   {submitting ? (
                     <>
                       <Loader2 size={16} className="animate-spin" />
-                      <span>Creating account...</span>
+                      <span>{t("auth.creatingAccount")}</span>
                     </>
                   ) : (
                     <>
                       <span>
                         {role === "shopkeeper"
-                          ? "Create Shopkeeper Account"
-                          : "Create Account"}
+                          ? t("auth.createShopAccountBtn")
+                          : t("auth.createAccountBtn")}
                       </span>
                       <ArrowRight size={16} />
                     </>
@@ -703,12 +708,12 @@ export default function Signup() {
 
             {/* Footer Sign In Link */}
             <div className="mt-7 pt-5 border-t border-stone-200/80 flex items-center justify-between gap-3 text-sm">
-              <span className="text-stone-500">Already have an account?</span>
+              <span className="text-stone-500">{t("auth.haveAccount")}</span>
               <Link
                 to="/login"
                 className="text-orange-600 font-semibold hover:text-orange-700 hover:underline inline-flex items-center gap-1 whitespace-nowrap"
               >
-                <span>Sign In</span>
+                <span>{t("auth.signInBtn")}</span>
                 <ArrowRight size={14} />
               </Link>
             </div>

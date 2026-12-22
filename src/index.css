@@ -46,3 +46,301 @@
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+@keyframes vmSplashAmbientDrift {
+  0%, 100% {
+    transform: translate3d(-50%, 0, 0) scale(1);
+    opacity: 0.9;
+  }
+  50% {
+    transform: translate3d(-47%, -14px, 0) scale(1.08);
+    opacity: 1;
+  }
+}
+
+@keyframes vmSplashHaloPulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scale(1.09);
+    opacity: 0.85;
+  }
+}
+
+@keyframes vmSplashProgressSweep {
+  0% {
+    transform: translateX(-115%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+.vm-splash-ambient {
+  animation: vmSplashAmbientDrift 9s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.vm-splash-halo {
+  animation: vmSplashHaloPulse 3.2s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.vm-splash-progress-bar {
+  animation: vmSplashProgressSweep 1.55s cubic-bezier(0.45, 0.05, 0.35, 1) infinite;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vm-splash-ambient,
+  .vm-splash-halo,
+  .vm-splash-progress-bar {
+    animation: none !important;
+  }
+}
+
+html[lang="te"] body,
+html[lang="te"] h1,
+html[lang="te"] h2,
+html[lang="te"] button,
+html[lang="te"] input,
+html[lang="te"] select,
+html[lang="te"] textarea {
+  font-family: "Noto Sans Telugu", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+}
+
+html[lang="hi"] body,
+html[lang="hi"] h1,
+html[lang="hi"] h2,
+html[lang="hi"] button,
+html[lang="hi"] input,
+html[lang="hi"] select,
+html[lang="hi"] textarea {
+  font-family: "Noto Sans Devanagari", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+}
+
+html[lang="te"] body,
+html[lang="hi"] body {
+  line-height: 1.55;
+}
+
+/* ==========================================================================
+   Centralized Multi-Theme System
+   Default ("classic"): preserves existing VillageMart warm orange / obsidian
+   theme with zero visual changes.
+   Custom ("glacier-blue"): exact reference palette:
+     - Glacier Blue: #62A7EA
+     - Navy:         #0C1B48
+     - Lemon:        #F2EA1E
+   ========================================================================== */
+
+:root {
+  --vm-canvas: #f7f6f2;
+  --vm-surface-soft: #faf9f6;
+  --vm-ink: #18181b;
+  --vm-meta-theme-color: #151412;
+  --vm-glow-accent: radial-gradient(circle, rgba(245, 158, 11, 0.55) 0%, rgba(21, 20, 18, 0) 70%);
+  --vm-glow-orange: radial-gradient(circle, rgba(234, 88, 12, 0.55) 0%, rgba(21, 20, 18, 0) 70%);
+  --vm-glow-membership: radial-gradient(circle, #10b981 0%, #f59e0b 45%, transparent 72%);
+  --vm-splash-bg: linear-gradient(180deg, #100d0b 0%, #17120e 48%, #100d0a 100%);
+  --vm-splash-ambient: radial-gradient(ellipse at center, rgba(234, 88, 12, 0.26) 0%, rgba(194, 65, 12, 0.11) 42%, transparent 74%);
+  --vm-splash-bottom: radial-gradient(ellipse at center, rgba(245, 158, 11, 0.13) 0%, transparent 72%);
+  --vm-splash-top-edge: linear-gradient(90deg, transparent 8%, rgba(251, 146, 60, 0.55) 50%, transparent 92%);
+  --vm-splash-halo-shadow: 0 0 42px rgba(234, 88, 12, 0.34);
+  --vm-splash-pedestal-bg: linear-gradient(155deg, rgba(255, 250, 240, 0.12) 0%, rgba(255, 250, 240, 0.03) 55%, rgba(234, 88, 12, 0.12) 100%);
+  --vm-splash-pedestal-shadow: 0 26px 56px -18px rgba(0, 0, 0, 0.85), 0 12px 34px -12px rgba(234, 88, 12, 0.45), inset 0 1px 0 rgba(255, 250, 240, 0.22), inset 0 0 0 1px rgba(255, 245, 224, 0.1);
+  --vm-splash-title-grad: linear-gradient(180deg, #fffdf9 0%, #fff4e2 56%, #f0cfa4 100%);
+  --vm-splash-tagline: #f5e5ca;
+  --vm-splash-desc: #bfb5a7;
+  --vm-splash-icon-bg: rgba(234, 88, 12, 0.16);
+  --vm-splash-icon-ring: inset 0 0 0 1px rgba(251, 146, 60, 0.28);
+  --vm-splash-progress: linear-gradient(90deg, transparent 0%, #ea580c 36%, #fbbf24 72%, transparent 100%);
+  --vm-splash-footer-line: rgba(232, 180, 124, 0.4);
+  --vm-splash-footer-top: #ebb982;
+  --vm-splash-footer-sub: #a79c8e;
+  --vm-splash-diamond-glow: 0 0 10px rgba(251, 146, 60, 0.8);
+}
+
+html.vm-theme-transition body,
+html.vm-theme-transition header,
+html.vm-theme-transition aside,
+html.vm-theme-transition nav,
+html.vm-theme-transition main,
+html.vm-theme-transition footer,
+html.vm-theme-transition section,
+html.vm-theme-transition button,
+html.vm-theme-transition a,
+html.vm-theme-transition input,
+html.vm-theme-transition select,
+html.vm-theme-transition textarea {
+  transition: background-color 240ms cubic-bezier(0.16, 1, 0.3, 1),
+    color 200ms ease,
+    border-color 220ms ease,
+    box-shadow 240ms ease !important;
+}
+
+html[data-theme="glacier-blue"] {
+  --vm-canvas: #f2f7fc;
+  --vm-surface-soft: #f5f9fe;
+  --vm-ink: #0c1b48;
+  --vm-meta-theme-color: #0c1b48;
+
+  /* Exact brand accents mapped into Tailwind v4 color tokens */
+  --color-orange-50: #f1f7fe;
+  --color-orange-100: #dfeeff;
+  --color-orange-200: #bddcff;
+  --color-orange-300: #90c4f7;
+  --color-orange-400: #74b4f0;
+  --color-orange-500: #62a7ea; /* Exact Glacier Blue */
+  --color-orange-600: #2873c2; /* Accessible Glacier Blue CTA (5.0:1 vs white) */
+  --color-orange-700: #1b5aa0;
+  --color-orange-800: #134179;
+  --color-orange-900: #0f2f5e;
+  --color-orange-950: #0c1b48; /* Exact Navy */
+
+  /* Promotional & highlight accents mapped to exact Lemon (#F2EA1E) */
+  --color-amber-50: #fefde8;
+  --color-amber-100: #fbf8b3;
+  --color-amber-200: #f7f268;
+  --color-amber-300: #f2ea1e; /* Exact Lemon */
+  --color-amber-400: #f2ea1e; /* Exact Lemon */
+  --color-amber-500: #d8ce0c;
+  --color-amber-600: #9e9504;
+  --color-amber-700: #6b6400; /* Accessible text on light backgrounds */
+  --color-amber-800: #524d00;
+  --color-amber-900: #3d3900;
+  --color-amber-950: #282500;
+
+  /* Cool glacier-ice neutrals anchored by Navy (#0C1B48) */
+  --color-stone-50: #f5f9fe;
+  --color-stone-100: #eaf2fb;
+  --color-stone-200: #d4e2f3;
+  --color-stone-300: #b5cbe5;
+  --color-stone-400: #7e97ba;
+  --color-stone-500: #566f94;
+  --color-stone-600: #3d5478;
+  --color-stone-700: #26395c;
+  --color-stone-800: #16264d;
+  --color-stone-900: #0c1b48; /* Exact Navy */
+  --color-stone-950: #081233;
+
+  --color-zinc-50: #f5f9fe;
+  --color-zinc-100: #eaf2fb;
+  --color-zinc-200: #d4e2f3;
+  --color-zinc-300: #b5cbe5;
+  --color-zinc-400: #7e97ba;
+  --color-zinc-500: #566f94;
+  --color-zinc-600: #3d5478;
+  --color-zinc-700: #26395c;
+  --color-zinc-800: #16264d;
+  --color-zinc-900: #0c1b48; /* Exact Navy */
+  --color-zinc-950: #081233;
+
+  /* Ambient hero & splash glows */
+  --vm-glow-accent: radial-gradient(circle, rgba(98, 167, 234, 0.55) 0%, rgba(12, 27, 72, 0) 70%);
+  --vm-glow-orange: radial-gradient(circle, rgba(98, 167, 234, 0.52) 0%, rgba(12, 27, 72, 0) 70%);
+  --vm-glow-membership: radial-gradient(circle, #62a7ea 0%, #f2ea1e 48%, transparent 72%);
+  --vm-splash-bg: linear-gradient(180deg, #07102e 0%, #0c1b48 52%, #081233 100%);
+  --vm-splash-ambient: radial-gradient(ellipse at center, rgba(98, 167, 234, 0.34) 0%, rgba(40, 115, 194, 0.14) 45%, transparent 74%);
+  --vm-splash-bottom: radial-gradient(ellipse at center, rgba(242, 234, 30, 0.14) 0%, transparent 72%);
+  --vm-splash-top-edge: linear-gradient(90deg, transparent 8%, rgba(98, 167, 234, 0.72) 50%, transparent 92%);
+  --vm-splash-halo-shadow: 0 0 44px rgba(98, 167, 234, 0.45);
+  --vm-splash-pedestal-bg: linear-gradient(155deg, rgba(242, 247, 252, 0.14) 0%, rgba(98, 167, 234, 0.06) 55%, rgba(242, 234, 30, 0.12) 100%);
+  --vm-splash-pedestal-shadow: 0 26px 56px -18px rgba(4, 10, 28, 0.9), 0 12px 34px -12px rgba(98, 167, 234, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 0 0 1px rgba(98, 167, 234, 0.28);
+  --vm-splash-title-grad: linear-gradient(180deg, #ffffff 0%, #dcedfd 60%, #62a7ea 100%);
+  --vm-splash-tagline: #f2ea1e;
+  --vm-splash-desc: #c7d9ee;
+  --vm-splash-icon-bg: rgba(98, 167, 234, 0.2);
+  --vm-splash-icon-ring: inset 0 0 0 1px rgba(98, 167, 234, 0.42);
+  --vm-splash-progress: linear-gradient(90deg, transparent 0%, #62a7ea 36%, #f2ea1e 72%, transparent 100%);
+  --vm-splash-footer-line: rgba(98, 167, 234, 0.45);
+  --vm-splash-footer-top: #f2ea1e;
+  --vm-splash-footer-sub: #a9c1df;
+  --vm-splash-diamond-glow: 0 0 12px rgba(242, 234, 30, 0.85);
+}
+
+html[data-theme="glacier-blue"] body {
+  background-color: #f2f7fc;
+  color: #0c1b48;
+}
+
+/* Arbitrary hex dark-surface classes -> EXACT Navy (#0C1B48) & deep navy */
+html[data-theme="glacier-blue"] .bg-\[\#151412\] { background-color: #0c1b48; }
+html[data-theme="glacier-blue"] .bg-\[\#0e0d0c\] { background-color: #081233; }
+html[data-theme="glacier-blue"] .bg-\[\#151412\]\/60 { background-color: rgba(12, 27, 72, 0.6); }
+html[data-theme="glacier-blue"] .bg-\[\#151412\]\/65 { background-color: rgba(12, 27, 72, 0.65); }
+html[data-theme="glacier-blue"] .bg-\[\#151412\]\/70 { background-color: rgba(12, 27, 72, 0.7); }
+html[data-theme="glacier-blue"] .bg-\[\#151412\]\/75 { background-color: rgba(12, 27, 72, 0.75); }
+html[data-theme="glacier-blue"] .bg-\[\#151412\]\/80 { background-color: rgba(12, 27, 72, 0.8); }
+html[data-theme="glacier-blue"] .bg-\[\#151412\]\/85 { background-color: rgba(12, 27, 72, 0.85); }
+
+html[data-theme="glacier-blue"] .hover\:bg-\[\#151412\]:hover { background-color: #0c1b48; }
+html[data-theme="glacier-blue"] .group:hover .group-hover\:bg-\[\#151412\] { background-color: #0c1b48; }
+
+html[data-theme="glacier-blue"] .text-\[\#151412\] { color: #0c1b48; }
+html[data-theme="glacier-blue"] .text-\[\#141210\] { color: #0c1b48; }
+html[data-theme="glacier-blue"] .border-\[\#151412\] { border-color: #0c1b48; }
+html[data-theme="glacier-blue"] .hover\:border-\[\#151412\]:hover { border-color: #0c1b48; }
+html[data-theme="glacier-blue"] .ring-\[\#151412\] { --tw-ring-color: #0c1b48; }
+html[data-theme="glacier-blue"] .ring-\[\#151412\]\/10 { --tw-ring-color: rgba(12, 27, 72, 0.12); }
+
+/* Arbitrary hex warm-light surface classes -> cool glacier mist neutrals */
+html[data-theme="glacier-blue"] .bg-\[\#f7f6f2\] { background-color: #f2f7fc; }
+html[data-theme="glacier-blue"] .bg-\[\#faf9f6\] { background-color: #f5f9fe; }
+html[data-theme="glacier-blue"] .bg-\[\#faf9f6\]\/60 { background-color: rgba(245, 249, 254, 0.6); }
+html[data-theme="glacier-blue"] .bg-\[\#faf9f6\]\/80 { background-color: rgba(245, 249, 254, 0.8); }
+html[data-theme="glacier-blue"] .bg-\[\#faf9f6\]\/90 { background-color: rgba(245, 249, 254, 0.9); }
+html[data-theme="glacier-blue"] .bg-\[\#faf8f4\] { background-color: #f4f8fd; }
+html[data-theme="glacier-blue"] .bg-\[\#f4f2ec\] { background-color: #e7f0fb; }
+html[data-theme="glacier-blue"] .bg-\[\#fffaf4\] { background-color: #f4f9ff; }
+html[data-theme="glacier-blue"] .bg-\[\#fff5e4\] { background-color: #ebf4fd; }
+html[data-theme="glacier-blue"] .bg-\[\#fcfbf8\] { background-color: #f8fbff; }
+html[data-theme="glacier-blue"] .bg-\[\#fffdf9\] { background-color: #fbfdff; }
+html[data-theme="glacier-blue"] .hover\:bg-\[\#faf9f6\]:hover { background-color: #ebf4fd; }
+html[data-theme="glacier-blue"] .hover\:bg-\[\#faf9f6\]\/70:hover { background-color: rgba(235, 244, 253, 0.7); }
+
+/* Arbitrary hex dark-surface gradients */
+html[data-theme="glacier-blue"] .from-\[\#151412\] { --tw-gradient-from: #0c1b48; --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position)); }
+html[data-theme="glacier-blue"] .from-\[\#151412\]\/75 { --tw-gradient-from: rgba(12, 27, 72, 0.75); --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position)); }
+html[data-theme="glacier-blue"] .from-\[\#151412\]\/90 { --tw-gradient-from: rgba(12, 27, 72, 0.9); --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position)); }
+html[data-theme="glacier-blue"] .from-\[\#1b1916\] { --tw-gradient-from: #132866; --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position)); }
+html[data-theme="glacier-blue"] .from-\[\#23201c\] { --tw-gradient-from: #18327b; --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position)); }
+html[data-theme="glacier-blue"] .via-\[\#131210\] { --tw-gradient-via: #0c1b48; --tw-gradient-via-stops: var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-via) var(--tw-gradient-via-position), var(--tw-gradient-to) var(--tw-gradient-to-position); --tw-gradient-stops: var(--tw-gradient-via-stops); }
+html[data-theme="glacier-blue"] .via-\[\#151412\]\/25 { --tw-gradient-via: rgba(12, 27, 72, 0.25); --tw-gradient-via-stops: var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-via) var(--tw-gradient-via-position), var(--tw-gradient-to) var(--tw-gradient-to-position); --tw-gradient-stops: var(--tw-gradient-via-stops); }
+html[data-theme="glacier-blue"] .via-\[\#151412\]\/35 { --tw-gradient-via: rgba(12, 27, 72, 0.35); --tw-gradient-via-stops: var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-via) var(--tw-gradient-via-position), var(--tw-gradient-to) var(--tw-gradient-to-position); --tw-gradient-stops: var(--tw-gradient-via-stops); }
+html[data-theme="glacier-blue"] .via-\[\#151412\]\/78 { --tw-gradient-via: rgba(12, 27, 72, 0.78); --tw-gradient-via-stops: var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-via) var(--tw-gradient-via-position), var(--tw-gradient-to) var(--tw-gradient-to-position); --tw-gradient-stops: var(--tw-gradient-via-stops); }
+html[data-theme="glacier-blue"] .via-\[\#151412\]\/80 { --tw-gradient-via: rgba(12, 27, 72, 0.8); --tw-gradient-via-stops: var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-via) var(--tw-gradient-via-position), var(--tw-gradient-to) var(--tw-gradient-to-position); --tw-gradient-stops: var(--tw-gradient-via-stops); }
+html[data-theme="glacier-blue"] .to-\[\#0b0a09\] { --tw-gradient-to: #07102e; --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position)); }
+html[data-theme="glacier-blue"] .to-\[\#11100e\] { --tw-gradient-to: #081337; --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position)); }
+html[data-theme="glacier-blue"] .to-\[\#151412\]\/25 { --tw-gradient-to: rgba(12, 27, 72, 0.25); --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position)); }
+html[data-theme="glacier-blue"] .to-\[\#151412\]\/30 { --tw-gradient-to: rgba(12, 27, 72, 0.3); --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position)); }
+html[data-theme="glacier-blue"] .to-\[\#151412\]\/45 { --tw-gradient-to: rgba(12, 27, 72, 0.45); --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position)); }
+html[data-theme="glacier-blue"] .to-\[\#151412\]\/48 { --tw-gradient-to: rgba(12, 27, 72, 0.48); --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position)); }
+
+/* Splash screen Glacier Blue overrides (both pre-boot and React splash) */
+html[data-theme="glacier-blue"] .vm-splash-root-tagline { color: #f2ea1e !important; }
+html[data-theme="glacier-blue"] .vm-splash-root-desc { color: #c7d9ee !important; }
+html[data-theme="glacier-blue"] .vm-splash-root-highlight { color: #f2f7fc !important; }
+html[data-theme="glacier-blue"] .vm-splash-footer-top { color: #f2ea1e !important; }
+html[data-theme="glacier-blue"] .vm-splash-footer-sub { color: #a9c1df !important; }
+
+/* Glacier Blue crisp shadow & border tinting */
+html[data-theme="glacier-blue"] .shadow-orange-600\/25 { --tw-shadow-color: rgba(98, 167, 234, 0.35); }
+html[data-theme="glacier-blue"] .shadow-orange-600\/20 { --tw-shadow-color: rgba(98, 167, 234, 0.28); }
+html[data-theme="glacier-blue"] .border-\[\#fff5e4\]\/\[0\.09\] { border-color: rgba(98, 167, 234, 0.22); }
+html[data-theme="glacier-blue"] .divide-\[\#fff5e4\]\/\[0\.07\] > :not(:last-child) { border-color: rgba(98, 167, 234, 0.16); }
+html[data-theme="glacier-blue"] .bg-\[\#fff5e4\]\/\[0\.1\] { background-color: rgba(98, 167, 234, 0.2); }
+
+/* Keep warm/lemon border highlights distinct and clean */
+html[data-theme="glacier-blue"] .border-\[\#fff5e4\] { border-color: #ebf4fd; }
+html[data-theme="glacier-blue"] .divide-\[\#fff5e4\] > :not(:last-child) { border-color: #ebf4fd; }
+
+/* Accessible selection highlight */
+html[data-theme="glacier-blue"] ::selection {
+  background-color: #62a7ea;
+  color: #0c1b48;
+}
+
+

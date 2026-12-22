@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useCallback } from "react";
 import { CheckCircle2, AlertCircle, Info, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
+import { useI18n } from "../i18n/I18nContext";
 
 type ToastType = "success" | "error" | "info";
 
@@ -19,6 +20,7 @@ const ToastContext = createContext<ToastContextType>({
 });
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {
+  const { translatePhrase, t } = useI18n();
   const [toasts, setToasts] = useState<Toast[]>([]);
 
   const showToast = useCallback((message: string, type: ToastType = "success") => {
@@ -56,11 +58,11 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
               {toast.type === "success" && <CheckCircle2 size={18} className="text-emerald-400 shrink-0" />}
               {toast.type === "error" && <AlertCircle size={18} className="text-white shrink-0" />}
               {toast.type === "info" && <Info size={18} className="text-orange-600 shrink-0" />}
-              <span className="flex-1 leading-snug">{toast.message}</span>
+              <span className="flex-1 leading-snug">{translatePhrase(toast.message)}</span>
               <button
                 onClick={() => dismiss(toast.id)}
                 className="opacity-70 hover:opacity-100 p-1"
-                aria-label="Dismiss notification"
+                aria-label={t("common.dismissNotification")}
               >
                 <X size={15} />
               </button>
